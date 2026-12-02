@@ -128,7 +128,7 @@ export function VerifyEmailForm({
       <div className="w-full max-w-[459px] rounded-2xl border-2 border-[#efe2d0] bg-[#fffdf9] px-[19px] pb-[19px] pt-[19px] text-center sm:px-[19px]">
         <IconCircle icon={Mail} className="h-[72px] w-[72px]" />
 
-        <h1 className="mt-[22px] font-display text-2xl font-extrabold leading-7 text-[#1c0e04]">
+        <h1 className="type-page-title mt-[22px] text-[#1c0e04]">
           Check your inbox
         </h1>
         <p className="mt-[9px] text-sm leading-[23px] text-[#7a6655]">
@@ -185,14 +185,14 @@ export function VerifyEmailForm({
         </form>
 
         <p className="mt-[20px] text-[13px] leading-5 text-[#7a6655]">
-          Didn&apos;t get it?{' '}
+          Didn&apos;t get it? Check Spam or Promotions, or{' '}
           <button
             type="button"
             onClick={handleResend}
             disabled={isResending}
             className="cursor-pointer font-bold text-brand hover:text-brand-light disabled:cursor-wait disabled:opacity-60"
           >
-            {isResending ? 'Sending...' : 'Resend code'}
+            {isResending ? 'sending...' : 'resend it'}
           </button>{' '}
           &middot; {secondsLeft > 0 ? `expires in ${formatCountdown(secondsLeft)}` : 'code expired'}
         </p>
