@@ -3,6 +3,7 @@
 import { InputHTMLAttributes, ReactNode, forwardRef, useId, useState } from 'react';
 import { ArrowRight, Check, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { AppleIcon, GoogleIcon } from './provider-icons';
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label: string;
@@ -118,11 +119,12 @@ interface SocialButtonsProps {
 }
 
 const socialButtonClass =
-  'flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#e8d5bb] bg-[#fffdf9] font-body text-[15px] font-semibold text-[#3d2b1f] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60';
+  'flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#e8d5bb] bg-[#fffdf9] font-body text-[15px] font-semibold text-[#3d2b1f] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 max-lg:h-[52px] max-lg:gap-3 max-lg:bg-white max-lg:text-base';
 
+/** Desktop: two text buttons side by side, as designed. Phones and tablets: full width, one per row, with the logos. */
 export function SocialButtons({ onGoogle, onApple, disabled, loadingProvider }: SocialButtonsProps) {
   return (
-    <div className="grid grid-cols-2 gap-[13px]">
+    <div className="grid gap-3 lg:grid-cols-2 lg:gap-[13px]">
       <button type="button" onClick={onGoogle} disabled={disabled || !!loadingProvider} className={socialButtonClass}>
         {loadingProvider === 'google' ? (
           <>
@@ -130,7 +132,10 @@ export function SocialButtons({ onGoogle, onApple, disabled, loadingProvider }: 
             <span>Connecting...</span>
           </>
         ) : (
-          <span>Continue with Google</span>
+          <>
+            <GoogleIcon className="h-5 w-5 lg:hidden" aria-hidden="true" />
+            <span>Continue with Google</span>
+          </>
         )}
       </button>
       <button type="button" onClick={onApple} disabled={disabled || !!loadingProvider} className={socialButtonClass}>
@@ -140,7 +145,10 @@ export function SocialButtons({ onGoogle, onApple, disabled, loadingProvider }: 
             <span>Connecting...</span>
           </>
         ) : (
-          <span>Continue with Apple</span>
+          <>
+            <AppleIcon className="h-5 w-5 text-black lg:hidden" aria-hidden="true" />
+            <span>Continue with Apple</span>
+          </>
         )}
       </button>
     </div>

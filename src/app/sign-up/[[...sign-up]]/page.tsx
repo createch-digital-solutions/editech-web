@@ -22,8 +22,7 @@ const stats = [
   { value: '4.9★', label: 'Rating' },
 ];
 
-// Fields are paired two to a row (names, passwords) so the whole form fits one screen.
-const fieldClass = 'h-12 lg:h-[53px]';
+// Names share a row; the passwords do too on desktop (stacked on phones). Spacing and sizes match sign-in.
 
 function SignUpLeftPanel() {
   return (
@@ -56,6 +55,22 @@ function SignUpLeftPanel() {
         ))}
       </dl>
     </div>
+  );
+}
+
+/** Phones and tablets: the brand panel's headline, in the brown band above the form. */
+function SignUpMobileIntro() {
+  return (
+    <>
+      <span className="inline-flex h-7 items-center rounded-full border border-brand-light/30 bg-brand-light/10 px-3 text-[11px] font-bold tracking-[0.04em] text-[#e8a33d]">
+        JOIN 50,000+ LEARNERS
+      </span>
+      <h1 className="mt-3 font-sora text-[30px] font-extrabold leading-9 tracking-[-0.02em] text-white">
+        Join thousands learning
+        <br />
+        skills that pay.
+      </h1>
+    </>
   );
 }
 
@@ -282,7 +297,7 @@ function SignUpContent() {
   // If already signed in or completing sign-up, show setting up your account state
   if (isUserLoaded && isSignedIn) {
     return (
-      <AuthShell leftContent={<SignUpLeftPanel />}>
+      <AuthShell leftContent={<SignUpLeftPanel />} mobileIntro={<SignUpMobileIntro />}>
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <Loader2 className="h-8 w-8 animate-spin text-brand" />
           <p className="mt-4 text-sm font-medium text-[#3d2b1f]">Setting up your account...</p>
@@ -304,7 +319,7 @@ function SignUpContent() {
   }
 
   return (
-    <AuthShell leftContent={<SignUpLeftPanel />}>
+    <AuthShell leftContent={<SignUpLeftPanel />} mobileIntro={<SignUpMobileIntro />}>
       <div className="w-full max-w-[426px] lg:max-w-[460px]">
         <h2 className="type-page-title text-[#1c0e04] lg:text-[32px] lg:leading-10">
           Create your account
@@ -316,11 +331,11 @@ function SignUpContent() {
           </Link>
         </p>
 
-        <div className="mt-5 sm:mt-6">
+        <div className="mt-6 sm:mt-8">
           <RoleToggle value={role} onChange={setRole} />
         </div>
 
-        <form onSubmit={handleCreate} className="mt-4 sm:mt-5">
+        <form onSubmit={handleCreate} className="mt-5">
           {error && (
             <div className="mb-4">
               <FormError message={error} />
@@ -353,7 +368,7 @@ function SignUpContent() {
             </div>
           )}
 
-          <div className="space-y-3.5 sm:space-y-4">
+          <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 sm:gap-[15px]">
               <TextField
                 label="First name"
@@ -362,7 +377,6 @@ function SignUpContent() {
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 required
-                className={fieldClass}
               />
               <TextField
                 label="Last name"
@@ -371,7 +385,6 @@ function SignUpContent() {
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 required
-                className={fieldClass}
               />
             </div>
 
@@ -383,30 +396,27 @@ function SignUpContent() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className={fieldClass}
             />
 
-            <div className="grid grid-cols-2 gap-3 sm:gap-[15px]">
+            <div className="grid gap-5 lg:grid-cols-2 lg:gap-[15px]">
               <TextField
                 label="Password"
                 type="password"
                 autoComplete="new-password"
-                placeholder="8+ characters"
+                placeholder="Min. 8 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={8}
-                className={fieldClass}
               />
               <TextField
                 label="Confirm password"
                 type="password"
                 autoComplete="new-password"
-                placeholder="Repeat it"
+                placeholder="Repeat password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                className={fieldClass}
               />
             </div>
           </div>
@@ -419,7 +429,7 @@ function SignUpContent() {
             loading={loading}
             loadingText="Creating account..."
             arrow
-            className="mt-5 h-12 text-[17px] lg:h-[52px]"
+            className="mt-[19px] max-lg:h-[52px] max-lg:rounded-xl lg:h-[52px] lg:text-[17px]"
           >
             Create Account
           </SubmitButton>
@@ -429,11 +439,11 @@ function SignUpContent() {
             </p>
           )}
 
-          <div className="mt-4">
+          <div className="mt-5">
             <Divider />
           </div>
 
-          <div className="mt-4">
+          <div className="mt-5">
             <SocialButtons
               disabled={loading || !!socialLoading}
               loadingProvider={socialLoading}
@@ -451,7 +461,7 @@ export default function SignUpPage() {
   return (
     <Suspense
       fallback={
-        <AuthShell leftContent={<SignUpLeftPanel />}>
+        <AuthShell leftContent={<SignUpLeftPanel />} mobileIntro={<SignUpMobileIntro />}>
           <p className="text-sm text-[#7a6655]">Loading sign up...</p>
         </AuthShell>
       }
