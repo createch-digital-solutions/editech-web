@@ -46,18 +46,18 @@ export function Footer() {
   return (
     <footer className="bg-[#101828] font-body text-[#99a1af]">
       <div className="mx-auto max-w-[1400px]">
-        <div className="grid gap-10 px-6 pb-[45px] pt-12 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-0 lg:pl-[107px] lg:pr-[89px]">
-          <div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-9 px-6 pb-10 pt-12 sm:gap-10 sm:pb-[45px] lg:grid-cols-4 lg:gap-x-0 lg:pl-[107px] lg:pr-[89px]">
+          <div className="col-span-2 sm:col-span-1">
             <Logo tone="light" size="footer" />
-            <p className="mt-[24px] max-w-[245px] text-[15px] leading-7">
+            <p className="mt-5 max-w-[280px] text-[15px] leading-7 sm:mt-[24px] sm:max-w-[245px]">
               AI-powered learning for the next generation of African innovators
             </p>
           </div>
 
           {columns.map((column) => (
             <div key={column.heading}>
-              <h3 className="text-[17px] font-semibold leading-6 text-white">{column.heading}</h3>
-              <ul className="mt-[22px] space-y-[12px] text-[15px] leading-[22px]">
+              <h3 className="text-[15px] font-semibold leading-6 text-white sm:text-[17px]">{column.heading}</h3>
+              <ul className="mt-4 space-y-3 text-[14px] leading-[22px] sm:mt-[22px] sm:space-y-[12px] sm:text-[15px]">
                 {column.links.map((link) => (
                   <li key={link.label}>
                     <Link href={link.href} className="transition-colors hover:text-white">
@@ -70,9 +70,9 @@ export function Footer() {
           ))}
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-[#1e2939] px-6 pb-3 pt-[21px] sm:flex-row lg:mr-[162px] lg:pl-[62px] lg:pr-[42px]">
-          <p className="text-[15px]">&copy; {new Date().getFullYear()} CreatechElevate. All rights reserved.</p>
-          <div className="flex items-center gap-5">
+        <div className="flex flex-col-reverse items-center justify-between gap-5 border-t border-[#1e2939] px-6 pb-8 pt-6 sm:flex-row sm:gap-4 sm:pb-3 sm:pt-[21px] lg:mr-[162px] lg:pl-[62px] lg:pr-[42px]">
+          <p className="text-[13px] sm:text-[15px]">&copy; {new Date().getFullYear()} CreatechElevate. All rights reserved.</p>
+          <div className="flex items-center gap-3 sm:gap-5">
             {socialLinks.map(({ label, href, Icon }) => (
               <a
                 key={label}
@@ -80,7 +80,7 @@ export function Footer() {
                 target="_blank"
                 rel="noreferrer"
                 aria-label={label}
-                className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-lg bg-[#1e2939] text-white transition-colors hover:bg-[#2a3648]"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl bg-[#1e2939] sm:h-12 sm:w-12 sm:rounded-lg text-white transition-colors hover:bg-[#2a3648]"
               >
                 <Icon className="h-5 w-5" />
               </a>

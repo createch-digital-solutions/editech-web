@@ -13,7 +13,7 @@ export default async function HomePage() {
   const popular = await getPopular();
   return (
     // Cream behind the sections too, so no hairline of white shows where two cream sections meet.
-    <main className="flex-1 bg-[#fdf6ec] font-body">
+    <main data-page-bg="night" className="flex-1 bg-[#fdf6ec] font-body">
       <Navbar />
       <Hero />
       <StripeDivider />

@@ -124,6 +124,12 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* Home page: what shows past the footer (under the phone's browser bar, or when the page is pulled) is the footer's navy. */
+html:has([data-page-bg='night']),
+html:has([data-page-bg='night']) body {
+  background: #101828;
+}
+
 /*
  * Browsers paint saved names, emails and passwords (autofill) on a light-blue background. Keep the
  * fields' own cream background and dark text instead: the inset shadow covers the browser's colour.
