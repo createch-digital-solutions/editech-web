@@ -1,22 +1,28 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Bot, Check, ChevronRight, Lock, Maximize, Pause, Play, SkipBack, SkipForward, VideoOff, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bot, Check, ChevronRight, Download, FileText, Loader2, Lock, Maximize, Pause, Play, SkipBack, SkipForward, VideoOff, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AppLogo } from '@/components/learner/app-header';
-import { clock, type CourseDetail, type Lesson } from '@/lib/learner-data';
+import { clock, formatFileSize, type CourseDetail, type Lesson } from '@/lib/learner-data';
 import { embedUrl } from '@/lib/video';
 import { AriaPanel } from './aria-panel';
 
 const SPEEDS = [1, 1.25, 1.5, 2];
 
+/** Uploaded videos are streamed in several qualities (HLS), from a playlist file. */
+const isStream = (url: string) => /\.m3u8(\?|$)/i.test(url);
+
+/** Stages of an uploaded video before it can be watched. */
+const PREPARING = ['UPLOADING', 'QUEUED', 'PROCESSING'];
 
 /**
- * The course player: the lesson video (with play, seek, speed, volume and full screen), Prev / Mark
- * Complete / Next, and the course content list. Lessons without a video link show why: locked until
- * the learner enrols, or not uploaded yet.
+ * The course player: the lesson video (with play, seek, speed, volume and full screen), or the text of a
+ * reading lesson, the lesson's files to download, Prev / Mark Complete / Next, and the course content
+ * list. Lessons with nothing to show say why: locked until the learner enrols, still being prepared, or
+ * not uploaded yet.
  * TODO: Save completed lessons to the learner module once it has a progress endpoint; until then
  * Mark Complete only lasts for this visit.
  */
@@ -42,6 +48,40 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
   const index = Math.max(0, lessons.findIndex((l) => l.id === currentId));
   const lesson = lessons[index];
 
+  const embed = lesson?.videoUrl ? embedUrl(lesson.videoUrl) : null;
+  // Our own controls drive a <video>; an embedded player brings its own.
+  const canPlay = !!lesson?.videoUrl && !embed && !failed.has(lesson.id);
+  const streamUrl = canPlay && lesson.videoUrl && isStream(lesson.videoUrl) ? lesson.videoUrl : null;
+
+  // Safari plays a stream by itself; other browsers need hls.js, loaded only when a stream is opened.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !streamUrl || !lesson) return;
+    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = streamUrl;
+      return;
+    }
+    const lessonId = lesson.id;
+    const fail = () => setFailed((f) => new Set(f).add(lessonId));
+    let cancelled = false;
+    let destroy = () => {};
+    void import('hls.js')
+      .then(({ default: Hls }) => {
+        if (cancelled) return;
+        if (!Hls.isSupported()) return fail();
+        const hls = new Hls();
+        hls.on(Hls.Events.ERROR, (_event, data) => data.fatal && fail());
+        hls.loadSource(streamUrl);
+        hls.attachMedia(video);
+        destroy = () => hls.destroy();
+      })
+      .catch(fail);
+    return () => {
+      cancelled = true;
+      destroy();
+    };
+  }, [streamUrl, lesson]);
+
   if (!lesson) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#140b05] px-6 text-center font-body text-white">
@@ -54,9 +94,9 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
     );
   }
 
-  const embed = lesson.videoUrl ? embedUrl(lesson.videoUrl) : null;
-  // Our own controls drive a <video>; an embedded player brings its own.
-  const canPlay = !!lesson.videoUrl && !embed && !failed.has(lesson.id);
+  // A reading lesson (or any open lesson with text but no video) shows its text in place of a video.
+  const reading = !embed && !canPlay && !lesson.locked && !failed.has(lesson.id) && lesson.content ? lesson.content : null;
+  const preparing = !lesson.locked && !lesson.videoUrl && PREPARING.includes(lesson.videoStatus ?? '');
   const total = length || lesson.seconds;
 
   function togglePlay() {
@@ -166,8 +206,18 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           <section className="flex min-w-0 flex-1 flex-col" aria-label="Lesson">
-            <div ref={playerRef} className="relative min-h-[260px] flex-1 overflow-hidden bg-black">
-              {embed ? (
+            <div ref={playerRef} className={cn('relative min-h-[260px] flex-1 overflow-hidden bg-black', reading && 'max-lg:min-h-[60vh]')}>
+              {reading ? (
+                <div className="absolute inset-0 overflow-y-auto bg-[#1a0f07] px-5 py-8 sm:px-12 sm:py-12">
+                  <article className="mx-auto max-w-[720px]">
+                    <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-[#e8a33d]">
+                      <FileText className="h-4 w-4" aria-hidden="true" />
+                      Reading
+                    </p>
+                    <div className="mt-4 whitespace-pre-line text-[16px] leading-[1.75] text-[#e8dccf] sm:text-[17px]">{reading}</div>
+                  </article>
+                </div>
+              ) : embed ? (
                 <iframe
                   key={lesson.id}
                   src={embed}
@@ -180,7 +230,7 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                 <video
                   key={lesson.id}
                   ref={videoRef}
-                  src={lesson.videoUrl}
+                  src={streamUrl ? undefined : lesson.videoUrl}
                   autoPlay={started}
                   playsInline
                   preload="metadata"
@@ -205,7 +255,13 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                   <Image src={course.image} alt="" fill unoptimized priority className="object-cover opacity-30" />
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center">
                     <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-white/30 bg-white/10" aria-hidden="true">
-                      {lesson.locked ? <Lock className="h-8 w-8" strokeWidth={1.6} /> : <VideoOff className="h-8 w-8" strokeWidth={1.6} />}
+                      {lesson.locked ? (
+                        <Lock className="h-8 w-8" strokeWidth={1.6} />
+                      ) : preparing ? (
+                        <Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none" strokeWidth={1.6} />
+                      ) : (
+                        <VideoOff className="h-8 w-8" strokeWidth={1.6} />
+                      )}
                     </span>
                     {lesson.locked ? (
                       <>
@@ -219,6 +275,11 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                       </>
                     ) : failed.has(lesson.id) ? (
                       <p className="type-section-title max-w-md">This video couldn&apos;t be loaded. Please try again later.</p>
+                    ) : preparing ? (
+                      <>
+                        <p className="type-section-title max-w-md">This video is still being prepared</p>
+                        <p className="type-body max-w-md text-white/70">It was just uploaded. Check back in a few minutes.</p>
+                      </>
                     ) : (
                       <p className="type-section-title max-w-md">This lesson&apos;s video isn&apos;t available yet</p>
                     )}
@@ -315,7 +376,7 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                 <button
                   type="button"
                   onClick={markComplete}
-                  disabled={!canPlay && !embed}
+                  disabled={!canPlay && !embed && !reading}
                   className="flex h-11 flex-[1.7] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-gradient px-3 text-[14px] sm:flex-none sm:px-4 lg:h-[68px] lg:min-w-[168px] lg:flex-col lg:gap-0 lg:text-[16px] font-bold text-white shadow-lg shadow-brand/30 transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isDone(lesson) ? 'Completed' : 'Mark Complete'}
@@ -332,6 +393,31 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                 </button>
               </div>
             </div>
+
+            {lesson.materials && (
+              <div className="shrink-0 border-t border-[#2a1a0e] bg-[#140b05] px-4 py-4 sm:px-[37px] sm:py-5">
+                <h2 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#6b5644] lg:text-[13px]">Lesson resources</h2>
+                <ul className="mt-3 flex flex-wrap gap-2.5">
+                  {lesson.materials.map((m) => (
+                    <li key={m.id} className="max-w-full">
+                      <a
+                        href={m.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={m.fileName}
+                        className="flex max-w-full items-center gap-2.5 rounded-xl border border-[#3a2a1a] bg-[#1c1108] px-3.5 py-2.5 text-[14px] text-[#e8dccf] transition-colors hover:border-[#e8a33d]/60 hover:bg-[#22140a] sm:max-w-[360px]"
+                      >
+                        <FileText className="h-4 w-4 shrink-0 text-[#e8a33d]" aria-hidden="true" />
+                        <span className="truncate font-medium">{m.title}</span>
+                        {m.size ? <span className="shrink-0 text-[12px] text-[#6b5644]">{formatFileSize(m.size)}</span> : null}
+                        <Download className="h-4 w-4 shrink-0 text-[#8a7462]" aria-hidden="true" />
+                        <span className="sr-only">(download)</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
 
           <aside className="relative shrink-0 overflow-y-auto border-t border-[#2a1a0e] bg-[#140b05] lg:w-[442px] lg:border-l lg:border-t-0" aria-label="Course content">
@@ -367,7 +453,15 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                             )}
                             aria-hidden="true"
                           >
-                            {complete ? <Check className="h-4 w-4" strokeWidth={2.5} /> : l.locked ? <Lock className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />}
+                            {complete ? (
+                              <Check className="h-4 w-4" strokeWidth={2.5} />
+                            ) : l.locked ? (
+                              <Lock className="h-3.5 w-3.5" />
+                            ) : l.type === 'TEXT' ? (
+                              <FileText className="h-3.5 w-3.5" />
+                            ) : (
+                              <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                            )}
                           </span>
                           <span className="min-w-0">
                             <span className={cn('block truncate text-[14px] leading-5 lg:text-[18px] lg:leading-6', complete ? 'text-[#5fd3b5]' : current ? 'font-semibold text-[#e8a33d]' : 'text-[#5d4a3a]')}>

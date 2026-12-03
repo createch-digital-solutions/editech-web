@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '@/lib/api-client';
-import { clock, formatDuration, type CourseBadge, type CourseDetail, type CourseLevel, type CourseSummary, type Lesson } from '@/lib/learner-data';
+import { clock, formatDuration, type CourseBadge, type CourseDetail, type CourseLevel, type CourseSummary, type Lesson, type LessonMaterial } from '@/lib/learner-data';
 
 /** On the server, call the API directly rather than through the local /backend forwarding. */
 const SERVER_API_BASE_URL = process.env.API_PROXY_TARGET
@@ -132,6 +132,15 @@ function toDetail(c: ApiRecord): CourseDetail | null {
   const curriculum = sections.map((s, si) => {
     const lessons: Lesson[] = ((Array.isArray(s.lessons) ? s.lessons : []) as ApiRecord[]).map((l, li) => {
       const seconds = num(l.duration) ?? 0;
+      // Unlocked lessons (enrolled, or a free preview) come with their video, text and files.
+      const video = str(l.videoUrl);
+      const materials = ((Array.isArray(l.materials) ? l.materials : []) as ApiRecord[])
+        .map((m): LessonMaterial | null => {
+          const url = str(m.fileUrl);
+          const fileName = str(m.fileName) ?? 'file';
+          return url && /^https?:\/\//.test(url) ? { id: str(m.id) ?? url, title: str(m.title) ?? fileName, fileName, url, size: num(m.fileSize) } : null;
+        })
+        .filter((m): m is LessonMaterial => !!m);
       return {
         id: str(l.id) ?? `${si}-${li}`,
         title: str(l.title) ?? `Lesson ${li + 1}`,
@@ -139,6 +148,12 @@ function toDetail(c: ApiRecord): CourseDetail | null {
         seconds,
         preview: l.isPreview === true,
         locked: l.isLocked === true,
+        // A storage path rather than a link can't be played.
+        videoUrl: video && /^https?:\/\//.test(video) ? video : undefined,
+        type: str(l.type),
+        videoStatus: str(l.videoStatus),
+        content: str(l.content),
+        materials: materials.length ? materials : undefined,
       };
     });
     const minutes = Math.round(lessons.reduce((t, l) => t + l.seconds, 0) / 60);
