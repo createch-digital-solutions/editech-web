@@ -4,15 +4,16 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CircleCheck, CircleX, Clock, DollarSign, Download, Eye, ReceiptText, RotateCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { card, primaryButton, StatCard, StatusPill, td, th } from '@/components/instructor/studio-parts';
-import { formatDate, naira, paidOut, PAYOUTS, type Payout, type PayoutStatus } from '@/lib/instructor-data';
+import { card, primaryButton, StatCard, StatusPill, StudioError, StudioLoading, td, th } from '@/components/instructor/studio-parts';
+import { usePayouts } from '@/hooks/use-instructor-data';
+import { formatDate, naira, toPayouts, type Payout, type PayoutStatus } from '@/lib/instructor-data';
 
 const FILTERS = ['All', 'Successful', 'Processing', 'Failed', 'Pending'] as const;
 type Filter = (typeof FILTERS)[number];
 
 /** Saves the given payouts as a CSV file. */
 function downloadCsv(rows: Payout[], filename: string) {
-  const lines = [['Reference', 'Date', 'Amount (NGN)', 'Bank', 'Account', 'Status'], ...rows.map((p) => [p.reference, p.date, String(p.amount), p.bank, `****${p.last4}`, p.status])];
+  const lines = [['Reference', 'Date', 'Amount (NGN)', 'Status'], ...rows.map((p) => [p.reference, p.date.slice(0, 10), String(p.amount), p.status])];
   const blob = new Blob([lines.map((l) => l.join(',')).join('\n')], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: filename });
@@ -20,14 +21,15 @@ function downloadCsv(rows: Payout[], filename: string) {
   URL.revokeObjectURL(url);
 }
 
-const count = (status: PayoutStatus) => PAYOUTS.filter((p) => p.status === status).length;
-
 const iconButton = 'flex h-8 w-8 items-center justify-center rounded-lg text-[#7a6655] transition-colors';
 
-/** /portal/payouts/history — every payout with status filters, CSV export, and retry for a failed one. */
+/** /portal/payouts/history — every payout (GET /instructor/payouts) with status filters, CSV export, and retry for a failed one. */
 export default function PayoutHistoryPage() {
   const [filter, setFilter] = useState<Filter>('All');
-  const rows = filter === 'All' ? PAYOUTS : PAYOUTS.filter((p) => p.status === filter);
+  const { data, isPending, isError, refetch } = usePayouts();
+  const payouts = toPayouts(data);
+  const count = (status: PayoutStatus) => payouts.filter((p) => p.status === status).length;
+  const rows = filter === 'All' ? payouts : payouts.filter((p) => p.status === filter);
 
   return (
     <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-12 pt-7 sm:px-6 lg:px-10 lg:pt-9">
@@ -51,8 +53,14 @@ export default function PayoutHistoryPage() {
         </div>
       </div>
 
+      {isPending ? (
+        <StudioLoading cards={4} />
+      ) : isError || !data ? (
+        <StudioError onRetry={() => refetch()} />
+      ) : (
+      <>
       <section className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 min-[1000px]:grid-cols-4" aria-label="Totals">
-        <StatCard icon={<DollarSign className="h-5 w-5 text-[#0d5c3a]" strokeWidth={1.9} />} tint="bg-[#e6f0ea]" label="Total Paid Out" value={naira(paidOut)} />
+        <StatCard icon={<DollarSign className="h-5 w-5 text-[#0d5c3a]" strokeWidth={1.9} />} tint="bg-[#e6f0ea]" label="Total Paid Out" value={naira(data.summary.totalPaidOut)} />
         <StatCard icon={<CircleCheck className="h-5 w-5 text-[#0d5c3a]" strokeWidth={1.9} />} tint="bg-[#e6f0ea]" label="Successful" value={String(count('Successful'))} />
         <StatCard icon={<Clock className="h-5 w-5 text-[#d4920a]" strokeWidth={1.9} />} tint="bg-[#fbf3e0]" label="Processing" value={String(count('Processing'))} />
         <StatCard icon={<CircleX className="h-5 w-5 text-[#b42318]" strokeWidth={1.9} />} tint="bg-[#fdecea]" label="Failed" value={String(count('Failed'))} />
@@ -77,20 +85,19 @@ export default function PayoutHistoryPage() {
 
       <section className={cn(card, 'mt-5 overflow-hidden')} aria-label="Payouts">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px]">
+          <table className="w-full min-w-[680px]">
             <thead className="border-b border-[#efe2d0] bg-[#fdf6ec]">
               <tr>
                 <th scope="col" className={th}>Reference</th>
                 <th scope="col" className={th}>Date</th>
                 <th scope="col" className={th}>Amount</th>
-                <th scope="col" className={th}>Bank</th>
                 <th scope="col" className={th}>Status</th>
                 <th scope="col" className={th}>Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#efe2d0]">
               {rows.map((p) => (
-                <tr key={p.reference}>
+                <tr key={p.id}>
                   <th scope="row" className={cn(td, 'text-left')}>
                     <span className="flex items-center gap-2 font-mono font-semibold text-[#1c0e04]">
                       <ReceiptText className="h-4 w-4 text-[#a08a78]" strokeWidth={1.8} aria-hidden="true" />
@@ -99,9 +106,6 @@ export default function PayoutHistoryPage() {
                   </th>
                   <td className={cn(td, 'text-[#7a6655]')}>{formatDate(p.date)}</td>
                   <td className={cn(td, 'font-display font-bold text-[#1c0e04]')}>{naira(p.amount)}</td>
-                  <td className={cn(td, 'text-[#3d2b1f]')}>
-                    {p.bank} ••{p.last4}
-                  </td>
                   <td className={td}>
                     <StatusPill status={p.status} />
                   </td>
@@ -125,8 +129,8 @@ export default function PayoutHistoryPage() {
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className={cn(td, 'py-10 text-center text-[#7a6655]')}>
-                    No {filter.toLowerCase()} payouts.
+                  <td colSpan={5} className={cn(td, 'py-10 text-center text-[#7a6655]')}>
+                    {filter === 'All' ? 'No payouts yet. Your withdrawals will show here.' : `No ${filter.toLowerCase()} payouts.`}
                   </td>
                 </tr>
               )}
@@ -134,6 +138,8 @@ export default function PayoutHistoryPage() {
           </table>
         </div>
       </section>
+      </>
+      )}
     </main>
   );
 }

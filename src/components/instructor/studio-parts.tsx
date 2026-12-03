@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, RotateCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { monthLabels, naira, type PayoutStatus, type StudioCourseStatus } from '@/lib/instructor-data';
 
@@ -39,8 +39,38 @@ const pillStyles: Record<PayoutStatus | StudioCourseStatus | 'Available' | 'Unde
   Pending: 'border-[#d4920a]/25 bg-[#fdf5e1] text-[#a86f00]',
   'Under Review': 'border-[#d4920a]/25 bg-[#fdf5e1] text-[#a86f00]',
   Draft: 'border-[#d4920a]/25 bg-[#fdf5e1] text-[#a86f00]',
+  'In Review': 'border-[#1e2a78]/20 bg-[#eef1ff] text-[#1e2a78]',
   Failed: 'border-[#b42318]/20 bg-[#fdecea] text-[#b42318]',
+  Rejected: 'border-[#b42318]/20 bg-[#fdecea] text-[#b42318]',
 };
+
+/** Grey placeholder blocks in the shape of a studio page, while its figures load. */
+export function StudioLoading({ cards = 3 }: { cards?: number }) {
+  return (
+    <div className="animate-pulse motion-reduce:animate-none" role="status" aria-label="Loading">
+      <div className={cn('mt-7 grid grid-cols-2 gap-3 sm:gap-4', cards === 4 ? 'min-[1100px]:grid-cols-4' : 'min-[1000px]:grid-cols-3')}>
+        {Array.from({ length: cards }, (_, i) => (
+          <div key={i} className="h-[124px] rounded-2xl bg-[#f3e6d6]" />
+        ))}
+      </div>
+      <div className="mt-6 h-[300px] rounded-2xl bg-[#f3e6d6]" />
+    </div>
+  );
+}
+
+/** Shown when a studio page's figures couldn't be loaded, with a button to try again. */
+export function StudioError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className={cn(card, 'mt-7 flex flex-col items-center px-6 py-12 text-center')} role="alert">
+      <p className="type-section-title text-[#1c0e04]">We couldn&apos;t load your numbers</p>
+      <p className="mt-1 max-w-sm font-body text-[14px] text-[#7a6655]">Check your connection, then try again. If it keeps happening, our server may be waking up; give it a minute.</p>
+      <button type="button" onClick={onRetry} className={cn(primaryButton, 'mt-5 cursor-pointer')}>
+        <RotateCw className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+        Try again
+      </button>
+    </div>
+  );
+}
 
 export function StatusPill({ status }: { status: keyof typeof pillStyles }) {
   return <span className={cn('inline-flex rounded-full border px-2.5 py-0.5 font-body text-[12px] font-bold', pillStyles[status])}>{status}</span>;
