@@ -19,6 +19,30 @@ export interface Lesson {
   /** Not watchable by this viewer (not enrolled). */
   locked?: boolean;
   videoUrl?: string;
+  /** VIDEO, TEXT or QUIZ. */
+  type?: string;
+  /** UPLOADING, QUEUED, PROCESSING, READY or FAILED, for an uploaded video. */
+  videoStatus?: string;
+  /** A reading lesson's text. */
+  content?: string;
+  /** Files to download with the lesson (slides, worksheets). */
+  materials?: LessonMaterial[];
+}
+
+export interface LessonMaterial {
+  id: string;
+  title: string;
+  fileName: string;
+  url: string;
+  /** In bytes, when known. */
+  size?: number;
+}
+
+/** 2450120 → "2.3 MB". */
+export function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
 }
 
 export interface CurriculumSection {
