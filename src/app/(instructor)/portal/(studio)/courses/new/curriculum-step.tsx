@@ -6,6 +6,8 @@ import {
   ArrowRight,
   Check,
   FileText,
+  ListChecks,
+  Paperclip,
   Plus,
   Upload,
   Video,
@@ -21,6 +23,7 @@ import {
 } from '@/lib/course-builder-api';
 import type { LessonType } from '@/types/instructor';
 import { OutlineReview } from './ai-outline';
+import { LessonMaterials, LessonQuiz } from './lesson-extras';
 import {
   formatLength,
   hintClass,
@@ -42,8 +45,9 @@ type Uploads = Record<string, number | 'error'>;
 /**
  * Step 2: sections and their lessons (POST /instructor/courses/:id/sections, POST
  * /instructor/sections/:id/lessons). A video lesson takes a link or a file, which goes straight to
- * storage with a progress bar. The API can't edit or remove sections and lessons yet, so they are
- * added only. An outline drafted with AI waits at the top for review (OutlineReview).
+ * storage with a progress bar. Any lesson can have files to download and a quiz (LessonMaterials,
+ * LessonQuiz). The API can't edit or remove sections and lessons yet, so they are added only. An
+ * outline drafted with AI waits at the top for review (OutlineReview).
  */
 export function CurriculumStep({
   courseId,
@@ -237,6 +241,15 @@ function SectionCard({
 }) {
   const [adding, setAdding] = useState(section.lessons.length === 0);
 
+  // Built from the latest lesson each time, so two uploads finishing together both count.
+  const setLesson = (lessonId: string, change: (lesson: DraftLesson) => Partial<DraftLesson>) =>
+    onChange((all) =>
+      all.map((s) => ({
+        ...s,
+        lessons: s.lessons.map((l) => (l.id === lessonId ? { ...l, ...change(l) } : l)),
+      }))
+    );
+
   return (
     <section
       className={cn(card, 'overflow-hidden')}
@@ -263,6 +276,7 @@ function SectionCard({
               lesson={lesson}
               progress={uploads[lesson.id]}
               onUpload={(file) => onUpload(lesson.id, file)}
+              onLessonChange={(change) => setLesson(lesson.id, change)}
             />
           ))}
         </ol>
@@ -302,20 +316,34 @@ function SectionCard({
   );
 }
 
+const typeIcon = { VIDEO: Video, TEXT: FileText, QUIZ: ListChecks };
+const typeLabel = { VIDEO: 'Video', TEXT: 'Text', QUIZ: 'Quiz' };
+
 function LessonRow({
   number,
   lesson,
   progress,
   onUpload,
+  onLessonChange,
 }: {
   number: number;
   lesson: DraftLesson;
   progress?: number | 'error';
   onUpload: (file: File) => void;
+  onLessonChange: (change: (lesson: DraftLesson) => Partial<DraftLesson>) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const Icon = lesson.type === 'VIDEO' ? Video : FileText;
+  // A new quiz lesson opens straight on its quiz.
+  const [open, setOpen] = useState<'files' | 'quiz' | null>(lesson.type === 'QUIZ' && !lesson.quiz ? 'quiz' : null);
+  const Icon = typeIcon[lesson.type] ?? FileText;
   const uploading = typeof progress === 'number';
+  const files = lesson.materials?.length ?? 0;
+  const toggle = (panel: 'files' | 'quiz') => setOpen((o) => (o === panel ? null : panel));
+  const tab = (active: boolean) =>
+    cn(
+      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 font-body text-[13px] font-semibold transition-colors',
+      active ? 'bg-[#fbebe2] text-brand' : 'text-[#7a6655] hover:bg-[#fdf6ec] hover:text-[#1c0e04]'
+    );
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6">
@@ -330,7 +358,7 @@ function LessonRow({
           {number}. {lesson.title}
         </p>
         <p className="font-body text-[13px] text-[#7a6655]">
-          {lesson.type === 'VIDEO' ? 'Video' : 'Text'}
+          {typeLabel[lesson.type] ?? 'Text'}
           {lesson.seconds > 0 && ` · ${formatLength(lesson.seconds)}`}
           {lesson.isPreview && (
             <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-[#e6f0ea] px-2 py-0.5 text-[12px] font-semibold text-[#0d5c3a]">
@@ -401,6 +429,28 @@ function LessonRow({
           )}
         </div>
       )}
+
+      <div className="-ml-2.5 flex basis-full gap-1 pl-[52px]">
+        <button type="button" onClick={() => toggle('files')} aria-expanded={open === 'files'} className={tab(open === 'files')}>
+          <Paperclip className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+          Files{files > 0 && ` (${files})`}
+        </button>
+        <button type="button" onClick={() => toggle('quiz')} aria-expanded={open === 'quiz'} className={tab(open === 'quiz')}>
+          <ListChecks className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+          {lesson.quiz ? `Quiz (${lesson.quiz.questions})` : 'Add quiz'}
+        </button>
+      </div>
+
+      {open === 'files' && (
+        <div className="basis-full sm:pl-[52px]">
+          <LessonMaterials lesson={lesson} onChange={(update) => onLessonChange((l) => ({ materials: update(l.materials ?? []) }))} />
+        </div>
+      )}
+      {open === 'quiz' && (
+        <div className="basis-full sm:pl-[52px]">
+          <LessonQuiz lesson={lesson} onSaved={(quiz) => onLessonChange(() => ({ quiz }))} />
+        </div>
+      )}
     </li>
   );
 }
@@ -415,8 +465,7 @@ function LessonForm({
   onCancel?: () => void;
 }) {
   const [title, setTitle] = useState('');
-  const [type, setType] =
-    useState<Extract<LessonType, 'VIDEO' | 'TEXT'>>('VIDEO');
+  const [type, setType] = useState<LessonType>('VIDEO');
   const [source, setSource] = useState<'file' | 'link'>('file');
   const [file, setFile] = useState<File | null>(null);
   const [link, setLink] = useState('');
@@ -459,7 +508,7 @@ function LessonForm({
         type,
         videoUrl: videoLink || undefined,
         videoDuration: seconds || undefined,
-        content: type === 'TEXT' ? content.trim() : undefined,
+        content: type !== 'VIDEO' && content.trim() ? content.trim() : undefined,
         isPreview,
       });
       onAdded(
@@ -514,6 +563,7 @@ function LessonForm({
               [
                 ['VIDEO', 'Video', Video],
                 ['TEXT', 'Text', FileText],
+                ['QUIZ', 'Quiz', ListChecks],
               ] as const
             ).map(([value, label, Icon]) => (
               <button
@@ -523,7 +573,7 @@ function LessonForm({
                 aria-checked={type === value}
                 onClick={() => setType(value)}
                 className={cn(
-                  'flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 font-body text-[14px] font-semibold transition-colors',
+                  'flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 font-body text-[14px] font-semibold transition-colors sm:flex-none',
                   type === value
                     ? 'bg-white text-[#1c0e04] shadow-sm'
                     : 'text-[#7a6655] hover:text-[#1c0e04]'
@@ -613,6 +663,21 @@ function LessonForm({
             </div>
           )}
         </fieldset>
+      ) : type === 'QUIZ' ? (
+        <div className="mt-4">
+          <label htmlFor={id('content')} className={labelClass}>
+            What does the quiz cover? <span className="font-normal text-[#a08a78]">(optional)</span>
+          </label>
+          <textarea
+            id={id('content')}
+            rows={3}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="The topics and key points to test. The AI writes the questions from this."
+            className={cn(inputClass, 'h-auto py-3')}
+          />
+          <p className={hintClass}>You&apos;ll write or generate the questions once the lesson is added.</p>
+        </div>
       ) : (
         <div className="mt-4">
           <label htmlFor={id('content')} className={labelClass}>

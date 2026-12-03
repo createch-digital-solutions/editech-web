@@ -15,8 +15,13 @@ vi.mock('@/lib/course-builder-api', () => ({
     addLesson: vi.fn().mockResolvedValue({ id: 'lesson_1', sectionId: 'section_1', title: 'What is a PM?', position: 1, type: 'TEXT', videoUrl: null, videoDuration: 0, isPreview: true }),
     submitCourse: vi.fn().mockResolvedValue({ courseId: 'course_1', status: 'PENDING', message: 'Submitted' }),
     generateOutline: vi.fn(),
+    saveQuiz: vi.fn().mockResolvedValue({ id: 'quiz_1', lessonId: 'lesson_3', title: 'Check your understanding', passMark: 70, questionsCount: 1, questions: [] }),
   },
   uploadLessonVideo: vi.fn(),
+  uploadLessonMaterial: vi.fn(),
+  materialType: vi.fn(),
+  MATERIAL_TYPES: { pdf: 'application/pdf' },
+  MATERIAL_MAX_BYTES: 50 * 1024 * 1024,
   videoFileDuration: vi.fn().mockResolvedValue(0),
   builderErrorText: (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong.'),
 }));
@@ -90,7 +95,14 @@ describe('Instructor — Course builder', () => {
           lessons: [
             { title: 'Intro to React', type: 'VIDEO', position: 1, estimatedDuration: 12, contentSummary: 'Components and JSX.' },
             { title: 'Setting up', type: 'TEXT', position: 2, estimatedDuration: 8, contentSummary: 'Install Node and create a project.' },
-            { title: 'Check your understanding', type: 'QUIZ', position: 3, estimatedDuration: 5, contentSummary: 'Quiz.' },
+            {
+              title: 'Check your understanding',
+              type: 'QUIZ',
+              position: 3,
+              estimatedDuration: 5,
+              contentSummary: 'Quiz.',
+              quizQuestions: [{ questionText: 'What is JSX?', options: ['A syntax', 'A database'], correctOptionIndex: 0 }],
+            },
           ],
         },
         { title: 'The backend', position: 2, lessons: [{ title: 'Express basics', type: 'VIDEO', position: 1, estimatedDuration: 15, contentSummary: 'Routes.' }] },
@@ -115,18 +127,25 @@ describe('Instructor — Course builder', () => {
     type('Price in naira', '15000');
     fireEvent.click(screen.getByRole('button', { name: /create draft and continue/i }));
 
-    // Review: quizzes can't be saved yet, so 3 lessons are on offer. Drop one, rename one.
+    // Review: all 4 lessons are on offer, the quiz included. Drop one, rename one.
     expect(await screen.findByRole('heading', { name: 'Review the AI outline' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add 3 lessons to course' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add 4 lessons to course' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Keep lesson 1 of section 2' }));
     fireEvent.change(screen.getByDisplayValue('Setting up'), { target: { value: 'Set up your machine' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add 2 lessons to course' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add 3 lessons to course' }));
 
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Review the AI outline' })).not.toBeInTheDocument());
     expect(courseBuilderApi.addSection).toHaveBeenCalledTimes(1);
     expect(courseBuilderApi.addSection).toHaveBeenCalledWith('course_1', 'Foundations');
     expect(courseBuilderApi.addLesson).toHaveBeenNthCalledWith(1, 'section_1', { title: 'Intro to React', type: 'VIDEO', content: undefined });
     expect(courseBuilderApi.addLesson).toHaveBeenNthCalledWith(2, 'section_1', { title: 'Set up your machine', type: 'TEXT', content: 'Install Node and create a project.' });
+    // The quiz lesson is added, then its suggested questions are saved as its quiz.
+    expect(courseBuilderApi.addLesson).toHaveBeenNthCalledWith(3, 'section_1', { title: 'Check your understanding', type: 'QUIZ', content: 'Quiz.' });
+    expect(courseBuilderApi.saveQuiz).toHaveBeenCalledWith('lesson_3', {
+      title: 'Check your understanding',
+      questions: [{ questionText: 'What is JSX?', options: ['A syntax', 'A database'], correctOptionIndex: 0 }],
+    });
+    expect(await screen.findByRole('button', { name: 'Quiz (1)' })).toBeInTheDocument();
     expect(screen.getByText('1. Intro to React')).toBeInTheDocument();
     expect(screen.getByText('2. Set up your machine')).toBeInTheDocument();
     expect(screen.getByText('No video yet')).toBeInTheDocument();
