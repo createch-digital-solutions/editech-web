@@ -58,6 +58,20 @@ function SignInLeftPanel() {
   );
 }
 
+/** Phones and tablets: the brand panel's greeting, in the brown band above the form. */
+function SignInMobileIntro() {
+  return (
+    <>
+      <h1 className="font-display text-[30px] font-extrabold leading-9 text-white">
+        Welcome back,
+        <br />
+        keep elevating.
+      </h1>
+      <p className="mt-2 text-[15px] leading-6 text-white/75">Your AI coach Aria has been keeping your path warm.</p>
+    </>
+  );
+}
+
 function SignInContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -246,7 +260,7 @@ function SignInContent() {
   }
 
   return (
-    <AuthShell leftContent={<SignInLeftPanel />}>
+    <AuthShell leftContent={<SignInLeftPanel />} mobileIntro={<SignInMobileIntro />}>
       <div className="w-full max-w-[404px] lg:max-w-[440px]">
         <h2 className="type-page-title text-[#1c0e04] lg:text-[32px] lg:leading-10">
           Sign in to your account
@@ -327,7 +341,7 @@ function SignInContent() {
             </Link>
           </div>
 
-          <SubmitButton loading={loading} loadingText="Signing in..." arrow className="mt-[19px] lg:h-[52px] lg:text-[17px]">
+          <SubmitButton loading={loading} loadingText="Signing in..." arrow className="mt-[19px] max-lg:h-[52px] max-lg:rounded-xl lg:h-[52px] lg:text-[17px]">
             Sign In
           </SubmitButton>
 
@@ -353,7 +367,7 @@ export default function SignInPage() {
   return (
     <Suspense
       fallback={
-        <AuthShell leftContent={<SignInLeftPanel />}>
+        <AuthShell leftContent={<SignInLeftPanel />} mobileIntro={<SignInMobileIntro />}>
           <p className="text-sm text-[#7a6655]">Loading sign in...</p>
         </AuthShell>
       }

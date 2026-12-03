@@ -125,6 +125,15 @@ body {
 }
 
 /*
+ * Cream-only pages (sign-in, sign-up): paint the whole page cream even when the phone is in dark mode,
+ * so no dark band shows under the browser's bottom bar, above the keyboard, or when the page is pulled.
+ */
+html:has([data-page-bg='cream']),
+html:has([data-page-bg='cream']) body {
+  background: #fdf6ec;
+}
+
+/*
  * Browsers paint saved names, emails and passwords (autofill) on a light-blue background. Keep the
  * fields' own cream background and dark text instead: the inset shadow covers the browser's colour.
  */
