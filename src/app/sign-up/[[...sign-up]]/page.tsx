@@ -59,6 +59,22 @@ function SignUpLeftPanel() {
   );
 }
 
+/**
+ * Clerk's bot check usually passes in seconds, but in some browsers (a VPN, an ad blocker, strict privacy
+ * settings) it never finishes, and Clerk would keep waiting. After a minute, stop waiting and say so.
+ */
+const CHECK_TIMEOUT_MS = 60_000;
+const CHECK_FAILED =
+  "The security check didn't finish. Please try again. If it keeps happening, try another browser, or turn off any VPN or ad blocker for this site.";
+
+function withCheckTimeout<T>(task: Promise<T>): Promise<T | 'timed-out'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<'timed-out'>((resolve) => {
+    timer = setTimeout(() => resolve('timed-out'), CHECK_TIMEOUT_MS);
+  });
+  return Promise.race([task, timeout]).finally(() => clearTimeout(timer));
+}
+
 function SignUpContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -79,11 +95,13 @@ function SignUpContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Clerk's bot check can take a minute; after a few seconds say so, so it doesn't look frozen.
   const [slowCheck, setSlowCheck] = useState(false);
+  // Clerk may still be busy with a check we stopped waiting for; that mustn't keep the form locked.
+  const [checkTimedOut, setCheckTimedOut] = useState(false);
   const [verifyLoadingText, setVerifyLoadingText] = useState('Verifying code...');
   const [isSessionExists, setIsSessionExists] = useState(false);
   const [socialLoading, setSocialLoading] = useState<'google' | 'apple' | null>(null);
 
-  const loading = fetchStatus === 'fetching' || isSubmitting;
+  const loading = isSubmitting || (fetchStatus === 'fetching' && !checkTimedOut);
 
   // Auto-redirect if already signed in
   useEffect(() => {
@@ -105,16 +123,26 @@ function SignUpContent() {
     }
 
     setIsSubmitting(true);
+    setCheckTimedOut(false);
     const slowTimer = setTimeout(() => setSlowCheck(true), 8000);
     try {
-      const { error: signUpError } = await signUp.password({
-        emailAddress: email,
-        password,
-        firstName,
-        lastName,
-        unsafeMetadata: { role },
-      });
+      const result = await withCheckTimeout(
+        signUp.password({
+          emailAddress: email,
+          password,
+          firstName,
+          lastName,
+          unsafeMetadata: { role },
+        })
+      );
+      if (result === 'timed-out') {
+        setCheckTimedOut(true);
+        setError(CHECK_FAILED);
+        setIsSubmitting(false);
+        return;
+      }
 
+      const { error: signUpError } = result;
       if (signUpError) {
         if (
           signUpError.code === 'session_exists' ||
@@ -197,6 +225,7 @@ function SignUpContent() {
     setError(null);
     setIsSessionExists(false);
     setSocialLoading(strategy === 'oauth_google' ? 'google' : 'apple');
+    setCheckTimedOut(false);
     // The same bot check runs before Google / Apple opens; on success the page leaves, so only a failure clears it.
     const slowTimer = setTimeout(() => setSlowCheck(true), 8000);
     try {
@@ -205,14 +234,25 @@ function SignUpContent() {
       } catch {
         // Private mode: they land on their dashboard (or onboarding) instead.
       }
-      const { error: ssoError } = await signUp.sso({
-        strategy,
-        // Signed in: straight to the last step. Needs another step (e.g. the Google account already has an
-        // account here, so it becomes a sign-in): /sso-callback, where Clerk finishes it.
-        redirectUrl: '/sso-callback/complete',
-        redirectCallbackUrl: '/sso-callback',
-        unsafeMetadata: { role },
-      });
+      const result = await withCheckTimeout(
+        signUp.sso({
+          strategy,
+          // Signed in: straight to the last step. Needs another step (e.g. the Google account already has an
+          // account here, so it becomes a sign-in): /sso-callback, where Clerk finishes it.
+          redirectUrl: '/sso-callback/complete',
+          redirectCallbackUrl: '/sso-callback',
+          unsafeMetadata: { role },
+        })
+      );
+      if (result === 'timed-out') {
+        setCheckTimedOut(true);
+        setError(CHECK_FAILED);
+        setSocialLoading(null);
+        clearTimeout(slowTimer);
+        setSlowCheck(false);
+        return;
+      }
+      const { error: ssoError } = result;
       if (ssoError) {
         setError(ssoError.longMessage ?? ssoError.message);
         setSocialLoading(null);
