@@ -1,4 +1,4 @@
-import type { CourseDetailsInput, CourseLevel, CourseOutlineSuggestion, LessonType, OutcomeTag } from '@/types/instructor';
+import type { CourseDetailsInput, CourseLevel, CourseOutlineSuggestion, LessonType, OutcomeTag, QuizQuestionInput } from '@/types/instructor';
 
 /** The fields of the Details step as typed (price and tags stay text until saved). */
 export interface DetailsForm {
@@ -23,6 +23,17 @@ export interface DraftLesson {
   seconds: number;
   isPreview: boolean;
   video: VideoState;
+  /** Files attached for learners to download. */
+  materials?: DraftMaterial[];
+  /** The lesson's saved quiz. */
+  quiz?: { id: string; questions: number };
+}
+
+export interface DraftMaterial {
+  id: string;
+  title: string;
+  fileName: string;
+  size?: number;
 }
 
 export interface DraftSection {
@@ -39,6 +50,8 @@ export interface OutlineLesson {
   minutes: number;
   summary: string;
   keep: boolean;
+  /** A suggested quiz lesson's questions, saved as its quiz when it is added. */
+  questions?: QuizQuestionInput[];
 }
 
 /** A suggested section; `createdId` once it exists on the API, so a retry adds to it instead of making another. */
@@ -139,12 +152,17 @@ export function outlineFromSuggestion(s: CourseOutlineSuggestion): OutlineSectio
       keep: true,
       lessons: [...section.lessons]
         .sort((a, b) => a.position - b.position)
-        .map((l, j) => ({ key: `s${i}l${j}`, title: l.title, type: l.type, minutes: l.estimatedDuration, summary: l.contentSummary, keep: l.type !== 'QUIZ' })),
+        .map((l, j) => ({
+          key: `s${i}l${j}`,
+          title: l.title,
+          type: l.type,
+          minutes: l.estimatedDuration,
+          summary: l.contentSummary,
+          keep: true,
+          questions: l.type === 'QUIZ' ? l.quizQuestions?.filter((q) => q.options.length >= 2 && q.correctOptionIndex < q.options.length) : undefined,
+        })),
     }));
 }
-
-/** Quiz lessons can't be saved until the API has quizzes, so only video and text lessons get added. */
-export const canAdd = (lesson: OutlineLesson) => lesson.type !== 'QUIZ';
 
 const storageKey = (userId: string) => `createch:course-draft:${userId}`;
 

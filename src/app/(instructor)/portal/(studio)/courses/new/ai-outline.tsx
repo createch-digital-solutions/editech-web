@@ -7,7 +7,7 @@ import { FormError } from '@/components/auth/form-controls';
 import { primaryButton } from '@/components/instructor/studio-parts';
 import { builderErrorText, courseBuilderApi } from '@/lib/course-builder-api';
 import type { CourseOutlineSuggestion } from '@/types/instructor';
-import { canAdd, hintClass, inputClass, labelClass, secondaryButton, type DetailsForm, type DraftLesson, type DraftSection, type OutlineSection } from './draft';
+import { hintClass, inputClass, labelClass, secondaryButton, type DetailsForm, type DraftLesson, type DraftSection, type OutlineSection } from './draft';
 
 /**
  * SCRUM-42 — on the Details step of a new course: the instructor describes the course and the AI
@@ -101,8 +101,9 @@ const typeLabel = { VIDEO: 'Video', TEXT: 'Reading', QUIZ: 'Quiz' };
  * SCRUM-47 — at the top of the Curriculum step: the AI's suggested sections and lessons, for the
  * instructor to keep or drop and rename before anything is saved. "Add to course" creates the kept ones
  * (POST /instructor/courses/:id/sections, then /instructor/sections/:id/lessons) in order: video lessons
- * without a video yet, reading lessons with the AI's summary as their text. If a call fails, what was
- * added stays added and the rest waits here to try again.
+ * without a video yet, reading lessons with the AI's summary as their text, and quiz lessons with the
+ * AI's questions saved as their quiz (PUT /quizzes/lessons/:id). If a call fails, what was added stays
+ * added and the rest waits here to try again.
  */
 export function OutlineReview({
   courseId,
@@ -118,8 +119,7 @@ export function OutlineReview({
   const [adding, setAdding] = useState<{ done: number; total: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const kept = outline.filter((s) => s.keep && s.title.trim()).flatMap((s) => s.lessons.filter((l) => l.keep && canAdd(l) && l.title.trim()));
-  const quizzes = outline.flatMap((s) => s.lessons).filter((l) => !canAdd(l)).length;
+  const kept = outline.filter((s) => s.keep && s.title.trim()).flatMap((s) => s.lessons.filter((l) => l.keep && l.title.trim()));
 
   const editSection = (key: string, change: Partial<OutlineSection>) => onOutlineChange(outline.map((s) => (s.key === key ? { ...s, ...change } : s)));
   const editLesson = (sectionKey: string, lessonKey: string, change: Partial<OutlineSection['lessons'][number]>) =>
@@ -130,9 +130,11 @@ export function OutlineReview({
     setAdding({ done: 0, total: kept.length });
     let remaining = outline.map((s) => ({ ...s, lessons: [...s.lessons] }));
     let done = 0;
+    // Quiz lessons whose questions couldn't be saved; the lesson itself was added.
+    const quizMissed: string[] = [];
     try {
       for (const section of outline) {
-        const lessons = section.lessons.filter((l) => l.keep && canAdd(l) && l.title.trim());
+        const lessons = section.lessons.filter((l) => l.keep && l.title.trim());
         if (!section.keep || !section.title.trim() || lessons.length === 0) continue;
 
         let sectionId = section.createdId;
@@ -145,23 +147,35 @@ export function OutlineReview({
         }
 
         for (const lesson of lessons) {
-          const type = lesson.type === 'TEXT' ? 'TEXT' : 'VIDEO';
+          const type = lesson.type === 'TEXT' || lesson.type === 'QUIZ' ? lesson.type : 'VIDEO';
           const created = await courseBuilderApi.addLesson(sectionId, {
             title: lesson.title.trim(),
             type,
-            content: type === 'TEXT' ? lesson.summary : undefined,
+            // A quiz lesson keeps the summary too, so new questions can be generated from it later.
+            content: type === 'VIDEO' ? undefined : lesson.summary,
           });
           const draftLesson: DraftLesson = { id: created.id, title: created.title, type, seconds: 0, isPreview: false, video: 'none' };
           onSectionsChange((all) => all.map((s) => (s.id === sectionId ? { ...s, lessons: [...s.lessons, draftLesson] } : s)));
           remaining = remaining.map((s) => (s.key === section.key ? { ...s, lessons: s.lessons.filter((l) => l.key !== lesson.key) } : s));
           done += 1;
           setAdding({ done, total: kept.length });
+
+          if (type === 'QUIZ' && lesson.questions?.length) {
+            try {
+              const quiz = await courseBuilderApi.saveQuiz(created.id, { title: lesson.title.trim(), questions: lesson.questions });
+              const saved = { id: quiz.id, questions: quiz.questionsCount };
+              onSectionsChange((all) => all.map((s) => ({ ...s, lessons: s.lessons.map((l) => (l.id === created.id ? { ...l, quiz: saved } : l)) })));
+            } catch {
+              quizMissed.push(lesson.title.trim());
+            }
+          }
         }
       }
       onOutlineChange(undefined);
+      if (quizMissed.length) setProblem(`The questions for "${quizMissed.join('", "')}" couldn't be saved. Open the lesson's Quiz to add them.`);
     } catch (err) {
       // Keep only what still has to be added, so trying again doesn't duplicate anything.
-      onOutlineChange(remaining.filter((s) => s.lessons.some((l) => l.keep && canAdd(l))));
+      onOutlineChange(remaining.filter((s) => s.lessons.some((l) => l.keep)));
       setProblem(`${builderErrorText(err)} ${done ? `${done} ${done === 1 ? 'lesson was' : 'lessons were'} added; the rest are still here.` : ''}`.trim());
     } finally {
       setAdding(null);
@@ -212,14 +226,13 @@ export function OutlineReview({
               <ul className="mt-3 space-y-2 pl-[30px]">
                 {section.lessons.map((lesson, j) => {
                   const Icon = typeIcon[lesson.type] ?? Video;
-                  const addable = canAdd(lesson);
                   return (
-                    <li key={lesson.key} className={cn('rounded-xl border border-[#efe2d0] bg-white px-3 py-2.5', (!lesson.keep || !addable) && 'opacity-60')}>
+                    <li key={lesson.key} className={cn('rounded-xl border border-[#efe2d0] bg-white px-3 py-2.5', !lesson.keep && 'opacity-60')}>
                       <div className="flex items-center gap-2.5">
                         <input
                           type="checkbox"
-                          checked={lesson.keep && addable}
-                          disabled={!addable || !!adding}
+                          checked={lesson.keep}
+                          disabled={!!adding}
                           onChange={(e) => editLesson(section.key, lesson.key, { keep: e.target.checked })}
                           aria-label={`Keep lesson ${j + 1} of section ${i + 1}`}
                           className="h-4 w-4 shrink-0 cursor-pointer accent-[#c1440e] disabled:cursor-not-allowed"
@@ -231,7 +244,7 @@ export function OutlineReview({
                         <input
                           id={`outline-${lesson.key}`}
                           value={lesson.title}
-                          disabled={!lesson.keep || !addable || !!adding}
+                          disabled={!lesson.keep || !!adding}
                           onChange={(e) => editLesson(section.key, lesson.key, { title: e.target.value })}
                           className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 font-body text-[14px] font-semibold text-[#1c0e04] focus:bg-[#fdf6ec] focus:outline-none disabled:text-[#7a6655]"
                         />
@@ -240,7 +253,9 @@ export function OutlineReview({
                         </span>
                       </div>
                       <p className="mt-1 line-clamp-2 pl-[54px] font-body text-[13px] leading-5 text-[#7a6655]">
-                        {addable ? lesson.summary : 'Quizzes can be saved once the quiz feature is ready.'}
+                        {lesson.type === 'QUIZ' && lesson.questions?.length
+                          ? `${lesson.questions.length} ${lesson.questions.length === 1 ? 'question' : 'questions'}. You can review and edit them once it's added.`
+                          : lesson.summary}
                       </p>
                     </li>
                   );
@@ -257,7 +272,6 @@ export function OutlineReview({
             <FormError message={problem} />
           </div>
         )}
-        {quizzes > 0 && <p className="mb-4 font-body text-[13px] text-[#a08a78]">{quizzes === 1 ? '1 suggested quiz is' : `${quizzes} suggested quizzes are`} shown for reference only.</p>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button type="button" onClick={() => onOutlineChange(undefined)} disabled={!!adding} className={secondaryButton}>
             Discard outline
