@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth, useSession } from '@clerk/nextjs';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '@/hooks/use-api-client';
@@ -91,9 +91,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [dbUser, session]);
 
-  const refetchUser = () => {
+  // Stable between renders, so the context value below only changes when the account does.
+  const refetchUser = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
-  };
+  }, [queryClient]);
 
   const accountBlocked: AccountBlock | null =
     error?.code === 'USER_DELETED' ? 'deleted' : error?.code === 'USER_SUSPENDED' ? 'suspended' : null;
@@ -108,7 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       accountBlocked,
       refetchUser,
     }),
-    [isLoaded, isSignedIn, dbUser, isLoadingUser, isSyncingAccount, accountBlocked]
+    [isLoaded, isSignedIn, dbUser, isLoadingUser, isSyncingAccount, accountBlocked, refetchUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
