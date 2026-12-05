@@ -33,6 +33,9 @@ export interface SessionClaims {
 
 // --- Auth Context State ------------------------------------------------------
 
+/** Why the API refuses a signed-in account. */
+export type AccountBlock = 'deleted' | 'suspended';
+
 /**
  * Shape exposed by `useAuthContext()`.
  * Merges Clerk identity state with the resolved Createch DB user.
@@ -46,6 +49,10 @@ export interface AuthState {
   dbUser: User | null;
   /** True while the GET /auth/me query is in flight. */
   isLoadingUser: boolean;
+  /** True while an account the API didn't have yet is being set up (POST /auth/provision). */
+  isSyncingAccount: boolean;
+  /** Set when the API refuses the account: deleted (403 USER_DELETED) or suspended (403 USER_SUSPENDED). */
+  accountBlocked: AccountBlock | null;
   /** Re-fetches GET /auth/me (e.g., after a role change). */
   refetchUser: () => void;
 }
