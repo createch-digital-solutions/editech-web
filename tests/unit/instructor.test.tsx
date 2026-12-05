@@ -49,5 +49,12 @@ describe('Instructor Route Group — Dashboard', () => {
     expect(screen.getByRole('heading', { name: 'My Courses' })).toBeInTheDocument();
     expect(screen.getByText('React for Beginners')).toBeInTheDocument();
     expect(screen.getByText('Draft')).toBeInTheDocument();
+    // Enrolment trends: this month's 5 new enrolments in the 12-month chart.
+    expect(screen.getByRole('heading', { name: /new enrolments · last 12 months/i })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'New enrolments per month' })).toBeInTheDocument();
+    expect(screen.getByText('5 total')).toBeInTheDocument();
+    // Completion rate per course, for courses with students.
+    expect(screen.getByRole('meter', { name: 'React for Beginners completion rate' })).toHaveAttribute('aria-valuenow', '48');
+    expect(screen.queryByRole('meter', { name: 'Advanced Hooks completion rate' })).not.toBeInTheDocument();
   });
 });

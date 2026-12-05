@@ -81,22 +81,36 @@ export function StatusPill({ status }: { status: keyof typeof pillStyles }) {
  * view) are drawn in the brand gradient. Each bar shows its amount on hover or keyboard focus, and
  * names its month and amount for screen readers.
  */
-export function RevenueChart({ values, highlight = 1, className }: { values: number[]; highlight?: number; className?: string }) {
+export function RevenueChart({
+  values,
+  highlight = 1,
+  format = naira,
+  label = 'Earnings per month',
+  className,
+}: {
+  values: number[];
+  highlight?: number;
+  /** How each bar's value is written (naira by default; e.g. "12 enrolments"). */
+  format?: (value: number) => string;
+  /** What the chart shows, for screen readers. */
+  label?: string;
+  className?: string;
+}) {
   const max = Math.max(...values, 1);
   const labels = monthLabels();
   return (
     <figure className={className}>
-      <div className="flex h-[200px] items-end gap-[3px] sm:gap-1.5" role="list" aria-label="Earnings per month">
+      <div className="flex h-[200px] items-end gap-[3px] sm:gap-1.5" role="list" aria-label={label}>
         {values.map((v, i) => {
           const on = i >= values.length - highlight;
           return (
-            <div key={i} role="listitem" className="group relative flex h-full flex-1 items-end outline-none" tabIndex={0} aria-label={`${labels[i].long}: ${naira(v)}`}>
+            <div key={i} role="listitem" className="group relative flex h-full flex-1 items-end outline-none" tabIndex={0} aria-label={`${labels[i].long}: ${format(v)}`}>
               <div
                 className={cn('w-full rounded-t-[4px] transition-opacity group-hover:opacity-80', on ? 'bg-[linear-gradient(180deg,#c1440e,#d4920a)]' : 'bg-[#d6e4da]')}
                 style={{ height: `${Math.max((v / max) * 100, 2)}%` }}
               />
               <span aria-hidden="true" className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-[#1c0e04] px-2 py-1 font-body text-[12px] text-white shadow group-hover:block group-focus:block">
-                {labels[i].long} · <strong>{naira(v)}</strong>
+                {labels[i].long} · <strong>{format(v)}</strong>
               </span>
             </div>
           );
