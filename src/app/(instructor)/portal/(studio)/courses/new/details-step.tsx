@@ -14,6 +14,7 @@ import {
   inputClass,
   labelClass,
   LEVELS,
+  MAX_PRICE,
   MIN_PRICE,
   OUTCOMES,
   outlineFromSuggestion,
@@ -43,7 +44,15 @@ export function DetailsStep({
 
   const set = <K extends keyof DetailsForm>(key: K, value: DetailsForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const price = Number(form.price.replace(/[^\d]/g, ''));
-  const priceProblem = !form.free && form.price !== '' && price < MIN_PRICE ? `The price must be at least ₦${MIN_PRICE.toLocaleString('en-NG')}.` : null;
+  // The API's range for a paid course: ₦1,000 to ₦5,000,000 (or free).
+  const priceProblem =
+    form.free || form.price === ''
+      ? null
+      : price < MIN_PRICE
+        ? `The price must be at least ₦${MIN_PRICE.toLocaleString('en-NG')}.`
+        : price > MAX_PRICE
+          ? `The price can't be more than ₦${MAX_PRICE.toLocaleString('en-NG')}.`
+          : null;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -182,7 +191,7 @@ export function DetailsStep({
                 </div>
               )}
             </div>
-            <p className={cn(hintClass, priceProblem && 'text-red-600')}>{priceProblem ?? `Paid courses cost at least ₦${MIN_PRICE.toLocaleString('en-NG')}.`}</p>
+            <p className={cn(hintClass, priceProblem && 'text-red-600')}>{priceProblem ?? `Paid courses cost between ₦${MIN_PRICE.toLocaleString('en-NG')} and ₦${MAX_PRICE.toLocaleString('en-NG')}.`}</p>
           </fieldset>
 
           <div>

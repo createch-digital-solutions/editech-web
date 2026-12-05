@@ -222,6 +222,37 @@ export async function getCourse(slug: string, token?: string | null): Promise<Co
   }
 }
 
+/**
+ * SCRUM-38 — an instructor's own course as a learner would see it, published or not (GET
+ * /instructor/courses/{id}/preview, with the instructor's token). Null when it doesn't exist or isn't
+ * theirs. The API opens every lesson to its owner; a learner who hasn't enrolled can open only the free
+ * previews, so the rest are shown locked, as on the real course page. Also returns the course's status
+ * and the free preview videos for the cover.
+ */
+export async function getInstructorPreview(
+  courseId: string,
+  token: string | null
+): Promise<{ course: CourseDetail; status: string; previewVideos: { id: string; title: string; duration: string; url: string }[] } | null> {
+  try {
+    const data = (await getJson(`/instructor/courses/${encodeURIComponent(courseId)}/preview`, token)) as ApiRecord;
+    const detail = toDetail(data);
+    if (!detail) return null;
+    const course: CourseDetail = {
+      ...detail,
+      enrolment: undefined,
+      curriculum: detail.curriculum.map((s) => ({ ...s, lessons: s.lessons.map((l) => ({ ...l, locked: !l.preview })) })),
+    };
+    const previewVideos = course.curriculum
+      .flatMap((s) => s.lessons)
+      .flatMap((l) => (l.preview && l.videoUrl ? [{ id: l.id, title: l.title, duration: l.duration, url: l.videoUrl }] : []));
+    return { course, status: str(data.status) ?? 'DRAFT', previewVideos };
+  } catch (err) {
+    const status = (err as { status?: number }).status;
+    if (status === 404 || status === 403) return null;
+    throw err;
+  }
+}
+
 /** Video links of a course's free preview lessons (GET /courses/{slug}/preview), by lesson id. */
 export async function getPreviewVideos(slug: string): Promise<Record<string, string>> {
   try {
