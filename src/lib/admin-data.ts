@@ -1,41 +1,12 @@
 /**
- * Sample data for the admin portal (overview, course reviews, users, analytics). The API has no admin
- * endpoints yet, so the pages run on these records; counts that appear on more than one page (pending
- * reviews, instructors awaiting approval) are derived from them so the pages agree with each other.
+ * Sample data for the admin overview and course reviews, which aren't connected to the API yet (users
+ * and analytics are). The review count shown on the overview is derived from the same queue, so the two
+ * pages agree.
  */
 
+/** How the admin pages label a role and an account status. */
 export type AdminRole = 'Learner' | 'Instructor' | 'Admin';
 export type AdminUserStatus = 'Active' | 'Suspended' | 'Pending';
-
-export interface AdminUser {
-  id: string;
-  name: string;
-  email: string;
-  role: AdminRole;
-  /** Pending = an instructor application waiting for approval. */
-  status: AdminUserStatus;
-  /** ISO date. */
-  joined: string;
-  avatar?: string;
-  /** Instructors: what they teach and the bio from their application. */
-  expertise?: string;
-  bio?: string;
-  /** Learners: courses they're enrolled in. */
-  enrolments?: number;
-}
-
-export const ADMIN_USERS: AdminUser[] = [
-  { id: 'u1', name: 'Adaeze Okafor', email: 'adaeze@gmail.com', role: 'Learner', status: 'Active', joined: '2026-01-12', avatar: '/learner/avatar-adaeze.jpg', enrolments: 4 },
-  { id: 'u2', name: 'Kofi Mensah', email: 'kofi@inst.co', role: 'Instructor', status: 'Active', joined: '2026-02-03', avatar: '/learner/instructor-kofi.jpg', expertise: 'Web Development', bio: 'Senior React engineer, 8 years building for fintech teams in Accra and Lagos.' },
-  { id: 'u3', name: 'Spam Account', email: 'spam123@x.co', role: 'Learner', status: 'Suspended', joined: '2026-03-21', enrolments: 0 },
-  { id: 'u4', name: 'Amara Osei', email: 'amara@edu.ng', role: 'Instructor', status: 'Active', joined: '2026-04-09', expertise: 'TypeScript & Web3', bio: 'Lecturer and open-source maintainer teaching typed JavaScript and smart contracts.' },
-  { id: 'u5', name: 'Bola James', email: 'bola@studio.ng', role: 'Instructor', status: 'Pending', joined: '2026-11-15', expertise: 'Mobile Development', bio: 'Flutter developer with 5 shipped apps; wants to teach cross-platform mobile from scratch.' },
-  { id: 'u6', name: 'Zainab Musa', email: 'zainab@inst.co', role: 'Instructor', status: 'Pending', joined: '2026-11-17', expertise: 'Data Science', bio: 'Data analyst at a Lagos bank; teaches Python, pandas and dashboards on weekends.' },
-  { id: 'u7', name: 'Chidi Eze', email: 'chidi@createch.ng', role: 'Instructor', status: 'Active', joined: '2026-05-02', expertise: 'UI/UX Design', bio: 'Product designer focused on design systems and Figma workflows.' },
-  { id: 'u8', name: 'Tunde Bakare', email: 'tunde@createch.ng', role: 'Admin', status: 'Active', joined: '2026-01-05' },
-  { id: 'u9', name: 'Ngozi Adeyemi', email: 'ngozi@gmail.com', role: 'Learner', status: 'Active', joined: '2026-06-18', enrolments: 2 },
-  { id: 'u10', name: 'Kwame Asante', email: 'kwame@mail.com', role: 'Learner', status: 'Active', joined: '2026-08-30', enrolments: 1 },
-];
 
 export interface ChecklistItem {
   label: string;

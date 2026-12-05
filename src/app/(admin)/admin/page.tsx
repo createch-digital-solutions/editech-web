@@ -7,7 +7,8 @@ import { cn } from '@/lib/utils';
 import { apiClient } from '@/lib/api-client';
 import { card, primaryButton, StatCard } from '@/components/instructor/studio-parts';
 import { BarChart, Meter, outlineButton, SampleDataNote } from '@/components/admin/admin-parts';
-import { ADMIN_USERS, MONTHLY_SIGNUPS, OVERVIEW, REVIEW_QUEUE, TOP_CATEGORIES } from '@/lib/admin-data';
+import { useAdminUsers } from '@/hooks/use-admin-users';
+import { MONTHLY_SIGNUPS, OVERVIEW, REVIEW_QUEUE, TOP_CATEGORIES } from '@/lib/admin-data';
 import { monthLabels, naira } from '@/lib/instructor-data';
 
 /** GET /health: whether the API and its database answer. */
@@ -27,10 +28,16 @@ function exportReport(rows: [string, string | number][]) {
   URL.revokeObjectURL(url);
 }
 
-/** /admin — platform overview: users, courses, revenue, reviews waiting, growth, what needs attention and top categories. */
+/**
+ * /admin — platform overview: users, courses, revenue, reviews waiting, growth, what needs attention and
+ * top categories. Total users and instructors awaiting approval are real (GET /admin/users); the rest is
+ * still sample data.
+ */
 export default function AdminOverviewPage() {
   const health = useSystemStatus();
-  const pendingInstructors = ADMIN_USERS.filter((u) => u.status === 'Pending').length;
+  const counts = useAdminUsers({ limit: 1 }).data?.counts;
+  const pendingInstructors = counts?.pendingInstructors;
+  const totalUsers = counts?.total;
   const labels = monthLabels();
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const up = health.data?.status === 'ok' && health.data.services?.database !== 'down';
@@ -39,7 +46,7 @@ export default function AdminOverviewPage() {
     { label: 'Course Reviews', count: REVIEW_QUEUE.length, color: 'text-[#d4920a]', href: '/admin/courses' },
     { label: 'Payout Requests', count: OVERVIEW.payoutRequests, color: 'text-[#0d5c3a]' },
     { label: 'User Reports', count: OVERVIEW.userReports, color: 'text-[#b42318]' },
-    { label: 'Instructor Verif.', count: pendingInstructors, color: 'text-[#1e2a78]', href: '/admin/users?filter=pending' },
+    { label: 'Instructor Verif.', count: pendingInstructors ?? '–', color: 'text-[#1e2a78]', href: '/admin/users?filter=pending' },
   ];
 
   return (
@@ -61,11 +68,11 @@ export default function AdminOverviewPage() {
             type="button"
             onClick={() =>
               exportReport([
-                ['Total users', OVERVIEW.totalUsers],
+                ['Total users', totalUsers ?? ''],
                 ['Active courses', OVERVIEW.activeCourses],
                 ['Monthly revenue (NGN)', OVERVIEW.monthlyRevenue],
                 ['Pending reviews', REVIEW_QUEUE.length],
-                ['Instructors awaiting approval', pendingInstructors],
+                ['Instructors awaiting approval', pendingInstructors ?? ''],
               ])
             }
             className={outlineButton}
@@ -80,7 +87,7 @@ export default function AdminOverviewPage() {
       </div>
 
       <section className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 min-[1100px]:grid-cols-4" aria-label="Platform numbers">
-        <StatCard icon={<Users className="h-5 w-5 text-[#1e2a78]" strokeWidth={1.9} />} tint="bg-[#ecedf3]" label="Total Users" value={OVERVIEW.totalUsers.toLocaleString('en-NG')} trend={OVERVIEW.usersTrend} />
+        <StatCard icon={<Users className="h-5 w-5 text-[#1e2a78]" strokeWidth={1.9} />} tint="bg-[#ecedf3]" label="Total Users" value={totalUsers !== undefined ? totalUsers.toLocaleString('en-NG') : '–'} />
         <StatCard icon={<BookOpen className="h-5 w-5 text-brand" strokeWidth={1.9} />} tint="bg-[#fbebe2]" label="Active Courses" value={String(OVERVIEW.activeCourses)} trend={OVERVIEW.coursesTrend} />
         <StatCard icon={<DollarSign className="h-5 w-5 text-[#0d5c3a]" strokeWidth={1.9} />} tint="bg-[#e6f0ea]" label="Monthly Revenue" value={naira(OVERVIEW.monthlyRevenue)} trend={OVERVIEW.revenueTrend} />
         <StatCard icon={<Clock className="h-5 w-5 text-[#d4920a]" strokeWidth={1.9} />} tint="bg-[#fbf3e0]" label="Pending Reviews" value={String(REVIEW_QUEUE.length)} />
