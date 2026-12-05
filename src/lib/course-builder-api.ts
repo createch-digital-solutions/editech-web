@@ -123,6 +123,8 @@ export function builderErrorText(err: unknown): string {
         return 'Your instructor account has not been approved yet. You can create courses once it is.';
       case 'PRICE_BELOW_MINIMUM':
         return 'The price must be at least ₦1,000, or make the course free.';
+      case 'PRICE_ABOVE_MAXIMUM':
+        return "The price can't be more than ₦50,000.";
       case 'COURSE_MISSING_THUMBNAIL':
         return 'Add a cover image before submitting.';
       case 'COURSE_HAS_NO_LESSONS':

@@ -45,6 +45,9 @@ describe('Instructor — Course builder', () => {
     type('Title', 'PM 101');
     type('Price in naira', '500');
     expect(screen.getByText('The price must be at least ₦1,000.')).toBeInTheDocument();
+    // …and at most ₦50,000 (SCRUM-38).
+    type('Price in naira', '60000');
+    expect(screen.getByText("The price can't be more than ₦50,000.")).toBeInTheDocument();
     type('Price in naira', '15000');
     type('Cover image link', 'https://example.com/cover.jpg');
     type('Tags', 'Agile, Roadmapping');
@@ -75,6 +78,10 @@ describe('Instructor — Course builder', () => {
     fireEvent.click(screen.getByRole('button', { name: /review and submit/i }));
     expect(screen.getByText('Cover image added')).toBeInTheDocument();
     expect(screen.getByText('1 free preview lesson')).toBeInTheDocument();
+    // Preview as Learner opens the course page learners will see, in a new tab (SCRUM-38).
+    const preview = screen.getByRole('link', { name: /preview as learner/i });
+    expect(preview).toHaveAttribute('href', '/portal/courses/course_1/preview');
+    expect(preview).toHaveAttribute('target', '_blank');
     fireEvent.click(screen.getByRole('button', { name: /submit for review/i }));
     await waitFor(() => expect(courseBuilderApi.submitCourse).toHaveBeenCalledWith('course_1'));
     expect(await screen.findByRole('heading', { name: 'Course submitted' })).toBeInTheDocument();

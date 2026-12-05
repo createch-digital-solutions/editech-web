@@ -21,6 +21,7 @@ export function EnrollBar({
   href,
   cta,
   enrolSlug,
+  inert = false,
 }: {
   watch: string;
   title: string;
@@ -30,6 +31,8 @@ export function EnrollBar({
   cta: string;
   /** A free course's slug: the button enrols at once instead of following `href`. */
   enrolSlug?: string;
+  /** The instructor's preview: the button looks the same but does nothing. */
+  inert?: boolean;
 }) {
   const [shown, setShown] = useState(false);
 
@@ -62,7 +65,11 @@ export function EnrollBar({
               {oldPrice && <span className="text-[13px] text-[#9a8574] line-through">{oldPrice}</span>}
             </p>
           </div>
-          {enrolSlug ? (
+          {inert ? (
+            <span className={cn(button, 'cursor-default')} aria-disabled="true">
+              {cta}
+            </span>
+          ) : enrolSlug ? (
             <div className="shrink-0">
               <EnrolButton slug={enrolSlug} tabIndex={shown ? undefined : -1} className={button}>
                 {cta}

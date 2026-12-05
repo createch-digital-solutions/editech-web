@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useUser } from '@clerk/nextjs';
-import { ArrowLeft, Check, CircleCheck, Send, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, CircleCheck, Eye, Send, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FormError } from '@/components/auth/form-controls';
 import { card, primaryButton } from '@/components/instructor/studio-parts';
@@ -126,8 +126,9 @@ function Builder({ userId }: { userId: string }) {
 }
 
 /**
- * Step 3: a summary and the API's submit checks (a cover image and at least one lesson), then
- * POST /instructor/courses/:id/submit sends it to the admin team.
+ * Step 3: a summary, "Preview as Learner" (SCRUM-38: the course page learners will see, opened in a new
+ * tab so the builder stays as it is) and the API's submit checks (a cover image and at least one lesson),
+ * then POST /instructor/courses/:id/submit sends it to the admin team.
  */
 function ReviewStep({ draft, onEdit, onSubmitted }: { draft: Draft; onEdit: (step: Step) => void; onSubmitted: () => void }) {
   const [sending, setSending] = useState(false);
@@ -185,9 +186,16 @@ function ReviewStep({ draft, onEdit, onSubmitted }: { draft: Draft; onEdit: (ste
             </h2>
             {details.description && <p className="mt-2 line-clamp-3 font-body text-[14px] leading-6 text-[#7a6655]">{details.description}</p>}
             <p className="mt-3 font-body text-[13px] font-semibold text-[#3d2b1f]">{facts.join(' · ')}</p>
-            <button type="button" onClick={() => onEdit('details')} className="mt-3 cursor-pointer font-body text-[14px] font-semibold text-brand hover:text-brand-light">
-              Edit details
-            </button>
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+              <Link href={`/portal/courses/${draft.courseId}/preview`} target="_blank" rel="noopener" className={secondaryButton}>
+                <Eye className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                Preview as Learner
+                <span className="sr-only">(opens in a new tab)</span>
+              </Link>
+              <button type="button" onClick={() => onEdit('details')} className="cursor-pointer font-body text-[14px] font-semibold text-brand hover:text-brand-light">
+                Edit details
+              </button>
+            </div>
           </div>
         </div>
       </section>

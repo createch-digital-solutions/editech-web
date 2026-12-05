@@ -98,6 +98,8 @@ export const OUTCOMES: { value: OutcomeTag; label: string }[] = [
 ];
 
 export const MIN_PRICE = 1000;
+/** The highest price for a paid course, in NGN. */
+export const MAX_PRICE = 50_000;
 
 /** The Details form as the API expects it; empty choices are left out. */
 export function toCourseInput(d: DetailsForm): CourseDetailsInput {
