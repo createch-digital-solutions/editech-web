@@ -23,6 +23,9 @@ export function readClaims(token: string | null | undefined): { role?: string; s
 /** Account statuses the API refuses; such an account is never (re)provisioned from here. */
 export const BLOCKED_STATUSES = ['DELETED', 'SUSPENDED'];
 
+/** True for an admin, by any source of the role (DB user, session claims or Clerk metadata). */
+export const isAdmin = (role: unknown) => typeof role === 'string' && role.toUpperCase() === 'ADMIN';
+
 /** How long sign-in waits for GET /auth/me before going on to the dashboard (whose gate checks again). */
 const PROFILE_CHECK_MS = 10000;
 
@@ -35,6 +38,8 @@ async function unfinishedProfileRoute(token: string | null | undefined): Promise
   if (!token) return null;
   try {
     const me = await apiClient.get<User>('/auth/me', { token, signal: AbortSignal.timeout(PROFILE_CHECK_MS) });
+    // Admins have no learner or instructor profile to finish.
+    if (isAdmin(me.role)) return null;
     const instructor = me.role === 'INSTRUCTOR';
     if (me.profileStatus === 'PENDING_ONBOARDING') return instructor ? '/portal/onboarding' : '/onboarding';
     if (me.profileStatus === 'PENDING_APPROVAL' && instructor) return '/portal/pending-approval';
@@ -53,7 +58,8 @@ async function unfinishedProfileRoute(token: string | null | undefined): Promise
  * to /unauthorized by the proxy. Such an account is provisioned (POST /auth/provision) and its token
  * refreshed first, unless it is deleted or suspended (then /unauthorized says so).
  *
- * Learners and instructors who have not finished onboarding are then sent to it directly.
+ * Learners and instructors who have not finished onboarding are then sent to it directly. Admins go
+ * straight to the admin portal.
  */
 export function usePostAuthDestination() {
   const clerk = useClerk();
@@ -72,6 +78,8 @@ export function usePostAuthDestination() {
         }
       }
       const role = claims?.role ?? (clerk.user?.publicMetadata?.role as string | undefined);
+      // Admins never go through onboarding, even if the API's own record of them says otherwise.
+      if (isAdmin(role) || isAdmin(clerk.user?.publicMetadata?.role)) return getAuthDestination(redirectUrl, 'ADMIN');
       return (await unfinishedProfileRoute(await clerk.session?.getToken())) ?? getAuthDestination(redirectUrl, role);
     },
     [clerk]
