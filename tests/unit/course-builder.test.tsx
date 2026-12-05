@@ -45,9 +45,9 @@ describe('Instructor — Course builder', () => {
     type('Title', 'PM 101');
     type('Price in naira', '500');
     expect(screen.getByText('The price must be at least ₦1,000.')).toBeInTheDocument();
-    // …and at most ₦5,000,000 (SCRUM-38).
-    type('Price in naira', '6000000');
-    expect(screen.getByText("The price can't be more than ₦5,000,000.")).toBeInTheDocument();
+    // …and at most ₦50,000 (SCRUM-38).
+    type('Price in naira', '60000');
+    expect(screen.getByText("The price can't be more than ₦50,000.")).toBeInTheDocument();
     type('Price in naira', '15000');
     type('Cover image link', 'https://example.com/cover.jpg');
     type('Tags', 'Agile, Roadmapping');

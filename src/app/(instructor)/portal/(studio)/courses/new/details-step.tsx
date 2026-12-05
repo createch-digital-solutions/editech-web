@@ -44,7 +44,7 @@ export function DetailsStep({
 
   const set = <K extends keyof DetailsForm>(key: K, value: DetailsForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const price = Number(form.price.replace(/[^\d]/g, ''));
-  // The API's range for a paid course: ₦1,000 to ₦5,000,000 (or free).
+  // A paid course costs ₦1,000 to ₦50,000 (or it's free).
   const priceProblem =
     form.free || form.price === ''
       ? null
