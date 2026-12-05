@@ -72,7 +72,7 @@ export const userKeys = {
 
 export const instructorKeys = {
   _root: () => ['instructor'] as const,
-  revenue: (period: string) => ['instructor', 'revenue', period] as const,
+  revenue: (period: string, courseId = 'all') => ['instructor', 'revenue', period, courseId] as const,
   analytics: (period: string) => ['instructor', 'analytics', period] as const,
   payouts: () => ['instructor', 'payouts'] as const,
 };

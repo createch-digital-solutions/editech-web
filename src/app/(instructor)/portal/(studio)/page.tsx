@@ -15,8 +15,9 @@ function greeting(hour: number) {
 }
 
 /**
- * /portal — instructor home: greeting, students / revenue / rating / completion, earnings over the last 12
- * months and their courses (GET /instructor/analytics?period=12m).
+ * /portal — instructor home (GET /instructor/analytics?period=12m): greeting, students / revenue / rating /
+ * completion, earnings and new enrolments over the last 12 months, and their courses with each one's
+ * completion rate.
  */
 export default function InstructorDashboardPage() {
   const { user } = useUser();
@@ -25,7 +26,8 @@ export default function InstructorDashboardPage() {
   const monthly = data ? last12Months(data.earningsChart, (p) => p.earnings) : [];
   const thisMonth = monthly.at(-1) ?? 0;
   const lastMonth = monthly.at(-2) ?? 0;
-  const newThisMonth = data ? (last12Months(data.enrolmentTrends, (p) => p.newEnrolments).at(-1) ?? 0) : 0;
+  const enrolments = data ? last12Months(data.enrolmentTrends, (p) => p.newEnrolments) : [];
+  const newThisMonth = enrolments.at(-1) ?? 0;
   const o = data?.overview;
   const live = o?.publishedCourses ?? 0;
   const others = (o?.totalCourses ?? 0) - live;
@@ -101,7 +103,25 @@ export default function InstructorDashboardPage() {
               <RevenueChart values={monthly} className="mt-8" />
             </section>
 
-            <section id="my-courses" className="scroll-mt-24" aria-labelledby="courses-title">
+            <section className={cn(card, 'p-6 min-[1000px]:col-start-1')} aria-labelledby="enrolments-title">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="enrolments-title" className="type-section-title text-[#1c0e04]">
+                  New enrolments · last 12 months
+                </h2>
+                <span className="rounded-full border border-[#1e2a78]/20 bg-[#ecedf3] px-3 py-1 font-body text-[13px] font-bold text-[#1e2a78]">
+                  {sum(enrolments).toLocaleString('en-NG')} total
+                </span>
+              </div>
+              <RevenueChart
+                values={enrolments}
+                format={(n) => `${n.toLocaleString('en-NG')} ${n === 1 ? 'enrolment' : 'enrolments'}`}
+                label="New enrolments per month"
+                className="mt-8"
+              />
+            </section>
+
+            {/* Desktop: beside both charts. */}
+            <section id="my-courses" className="scroll-mt-24 min-[1000px]:col-start-2 min-[1000px]:row-span-2 min-[1000px]:row-start-1" aria-labelledby="courses-title">
               <h2 id="courses-title" className="type-section-title text-[#1c0e04]">
                 My Courses
               </h2>
@@ -117,15 +137,35 @@ export default function InstructorDashboardPage() {
                   {data.courseMetrics.map((c) => {
                     const status = COURSE_STATUS[c.status] ?? 'Draft';
                     return (
-                      <li key={c.courseId} className={cn(card, 'flex items-start justify-between gap-3 px-5 py-4')}>
-                        <div className="min-w-0">
-                          <h3 className="font-display text-[16px] font-bold text-[#1c0e04]">{c.title}</h3>
-                          <p className="mt-1 font-body text-[13px] text-[#7a6655]">
-                            {c.enrolments.toLocaleString('en-NG')} {c.enrolments === 1 ? 'student' : 'students'}
-                            {c.reviewCount > 0 && ` · ${c.averageRating.toFixed(1)}★`}
-                          </p>
+                      <li key={c.courseId} className={cn(card, 'px-5 py-4')}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="font-display text-[16px] font-bold text-[#1c0e04]">{c.title}</h3>
+                            <p className="mt-1 font-body text-[13px] text-[#7a6655]">
+                              {c.enrolments.toLocaleString('en-NG')} {c.enrolments === 1 ? 'student' : 'students'}
+                              {c.reviewCount > 0 && ` · ${c.averageRating.toFixed(1)}★`}
+                            </p>
+                          </div>
+                          <StatusPill status={status} />
                         </div>
-                        <StatusPill status={status} />
+                        {c.enrolments > 0 && (
+                          <div className="mt-3">
+                            <div className="flex items-center justify-between font-body text-[12px]">
+                              <span className="text-[#7a6655]">Completed</span>
+                              <span className="font-bold text-[#0d5c3a]">{Math.round(c.completionRate)}%</span>
+                            </div>
+                            <div
+                              className="mt-1 h-1.5 rounded-full bg-[#e6f0ea]"
+                              role="meter"
+                              aria-label={`${c.title} completion rate`}
+                              aria-valuenow={Math.round(c.completionRate)}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                            >
+                              <div className="h-full rounded-full bg-[#0d5c3a]" style={{ width: `${Math.min(100, c.completionRate)}%` }} />
+                            </div>
+                          </div>
+                        )}
                       </li>
                     );
                   })}

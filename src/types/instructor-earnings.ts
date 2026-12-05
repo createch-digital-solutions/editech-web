@@ -38,6 +38,18 @@ export interface RevenueDashboard {
     grossSales: number;
     earnings: number;
   }[];
+  /** The 20 latest enrolments in the instructor's courses (or the filtered one), newest first. */
+  recentEnrolments: {
+    id: string;
+    enrolledAt: string;
+    status: string;
+    /** 0–100. */
+    progress: number;
+    /** What they paid in NGN; 0 for a free course. */
+    amountPaid: number;
+    learner: { id: string; name: string; avatarUrl: string | null };
+    course: { id: string; title: string; slug: string };
+  }[];
 }
 
 /** GET /instructor/payouts (newest first, paged). */

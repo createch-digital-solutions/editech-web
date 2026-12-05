@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import type { AnalyticsDashboard, EarningsPeriod, PayoutHistory, RevenueDashboard } from '@/types/instructor-earnings';
@@ -8,12 +8,17 @@ import type { AnalyticsDashboard, EarningsPeriod, PayoutHistory, RevenueDashboar
 /** The studio's figures; each is shared between the pages that show it and refreshed after a minute. */
 const staleTime = 60 * 1000;
 
-/** GET /instructor/revenue — all-time totals and per-course earnings, with a chart over `period`. */
-export function useRevenue(period: EarningsPeriod = '12m') {
+/**
+ * GET /instructor/revenue — all-time totals and per-course earnings, with a chart over `period` and the
+ * latest enrolments. With `courseId`, everything but the available balance is for that one course; while
+ * another course loads, the previous figures stay (marked `isPlaceholderData`).
+ */
+export function useRevenue(period: EarningsPeriod = '12m', courseId?: string) {
   return useQuery({
-    queryKey: queryKeys.instructor.revenue(period),
-    queryFn: () => apiClient.get<RevenueDashboard>('/instructor/revenue', { params: { period } }),
+    queryKey: queryKeys.instructor.revenue(period, courseId),
+    queryFn: () => apiClient.get<RevenueDashboard>('/instructor/revenue', { params: courseId ? { period, courseId } : { period } }),
     staleTime,
+    placeholderData: keepPreviousData,
   });
 }
 
