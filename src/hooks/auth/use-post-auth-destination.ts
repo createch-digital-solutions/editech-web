@@ -20,6 +20,9 @@ export function readClaims(token: string | null | undefined): { role?: string; s
   }
 }
 
+/** Account statuses the API refuses; such an account is never (re)provisioned from here. */
+export const BLOCKED_STATUSES = ['DELETED', 'SUSPENDED'];
+
 /** How long sign-in waits for GET /auth/me before going on to the dashboard (whose gate checks again). */
 const PROFILE_CHECK_MS = 10000;
 
@@ -48,7 +51,7 @@ async function unfinishedProfileRoute(token: string | null | undefined): Promise
  * JIT self-healing: an account whose session claims are not ACTIVE (created while the backend was
  * unreachable, or through social sign-up, which skips the email-code provisioning step) would be sent
  * to /unauthorized by the proxy. Such an account is provisioned (POST /auth/provision) and its token
- * refreshed first.
+ * refreshed first, unless it is deleted or suspended (then /unauthorized says so).
  *
  * Learners and instructors who have not finished onboarding are then sent to it directly.
  */
@@ -59,7 +62,8 @@ export function usePostAuthDestination() {
     async (redirectUrl?: string | null): Promise<string> => {
       let claims = readClaims(await clerk.session?.getToken());
       const clerkId = clerk.user?.id;
-      if (claims?.status?.toUpperCase() !== 'ACTIVE' && clerkId) {
+      const status = claims?.status?.toUpperCase();
+      if (status !== 'ACTIVE' && !BLOCKED_STATUSES.includes(status ?? '') && clerkId) {
         try {
           await apiClient.post('/auth/provision', { clerkId }, { skipAuth: true, signal: AbortSignal.timeout(PROFILE_CHECK_MS) });
           claims = readClaims(await clerk.session?.getToken({ skipCache: true }));

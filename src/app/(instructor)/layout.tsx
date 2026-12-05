@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
+import { AccountBlocked } from '@/components/auth/account-blocked';
 import { AccountLoading } from '@/components/auth/account-loading';
 
 interface InstructorLayoutProps {
@@ -15,12 +16,13 @@ interface InstructorLayoutProps {
  * - PENDING_APPROVAL (application sent, not yet reviewed) → `/portal/pending-approval`
  * - ACTIVE (approved) on either of those routes → `/portal`
  * Each target route is exempt from its own redirect, so there are no loops. A loader shows until
- * GET /auth/me answers and while a redirect is under way.
+ * GET /auth/me answers and while a redirect is under way. A deleted or suspended account sees why, and
+ * can sign out.
  */
 export default function InstructorLayout({ children }: InstructorLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, isLoading, isSignedIn } = useCurrentUser();
+  const { user, isLoading, isSignedIn, accountBlocked } = useCurrentUser();
 
   const isOnboardingRoute = pathname.startsWith('/portal/onboarding');
   const isPendingApprovalRoute = pathname.startsWith('/portal/pending-approval');
@@ -37,6 +39,7 @@ export default function InstructorLayout({ children }: InstructorLayoutProps) {
     if (target) router.replace(target);
   }, [target, router]);
 
+  if (isSignedIn && accountBlocked) return <AccountBlocked reason={accountBlocked} />;
   if (isLoading || target) return <AccountLoading />;
 
   return <>{children}</>;

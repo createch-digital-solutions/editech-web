@@ -3,19 +3,20 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth, useClerk } from '@clerk/nextjs';
+import { AccountBlocked } from '@/components/auth/account-blocked';
 import { Logo } from '@/components/landing/logo';
 import { usePostAuthDestination, useSignOut } from '@/hooks/auth';
-import { readClaims } from '@/hooks/auth/use-post-auth-destination';
+import { BLOCKED_STATUSES, readClaims } from '@/hooks/auth/use-post-auth-destination';
 
-type State = 'checking' | 'setup-failed' | 'denied';
+type State = 'checking' | 'setup-failed' | 'denied' | 'deleted' | 'suspended';
 
 /**
  * /unauthorized — where the proxy sends a signed-in user it will not let through.
  *
  * Usually that is an account whose session is not ACTIVE yet, because provisioning failed when it was
  * created (e.g. the API was unreachable). The page repairs it the same way sign-in does (POST
- * /auth/provision, then a refreshed token) and sends the user on. Only a user who really lacks the
- * role for a page sees "Access denied".
+ * /auth/provision, then a refreshed token) and sends the user on. A deleted or suspended account is
+ * told so instead. Only a user who really lacks the role for a page sees "Access denied".
  */
 export default function UnauthorizedPage() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -35,8 +36,13 @@ export default function UnauthorizedPage() {
         return;
       }
       const before = readClaims(await clerk.session?.getToken());
-      if (before?.status?.toUpperCase() === 'ACTIVE') {
+      const status = before?.status?.toUpperCase();
+      if (status === 'ACTIVE') {
         if (!cancelled) setState('denied');
+        return;
+      }
+      if (status && BLOCKED_STATUSES.includes(status)) {
+        if (!cancelled) setState(status === 'DELETED' ? 'deleted' : 'suspended');
         return;
       }
       const destination = await postAuthDestination();
@@ -50,6 +56,8 @@ export default function UnauthorizedPage() {
       cancelled = true;
     };
   }, [isLoaded, isSignedIn, clerk, postAuthDestination, attempt]);
+
+  if (state === 'deleted' || state === 'suspended') return <AccountBlocked reason={state} />;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[#fdf6ec] px-4 font-body">

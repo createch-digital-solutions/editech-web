@@ -1,13 +1,13 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth, useSession } from '@clerk/nextjs';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiClient } from '@/hooks/use-api-client';
 import { queryKeys } from '@/lib/query-keys';
-import type { AuthState } from '@/types/auth';
+import type { AccountBlock, AuthState } from '@/types/auth';
 import type { User } from '@/types/user';
-import type { ApiClientError } from '@/lib/api-client';
+import { ApiClientError, apiClient } from '@/lib/api-client';
 
 // --- Context -----------------------------------------------------------------
 
@@ -19,20 +19,42 @@ const AuthContext = createContext<AuthState | null>(null);
  * AuthProvider fetches the Createch DB user (GET /auth/me) once Clerk confirms
  * the user is signed in, ensures session synchronization, and exposes state via `useAuthContext()`.
  *
+ * Recovery: when someone is signed in to Clerk but the API has no account for them yet (401
+ * USER_NOT_PROVISIONED, e.g. its set-up failed at sign-up), the account is set up (POST /auth/provision),
+ * the Clerk token refreshed so it carries the new role and status, and GET /auth/me asked again;
+ * `isSyncingAccount` is true meanwhile. A deleted or suspended account (403 USER_DELETED / USER_SUSPENDED)
+ * is reported as `accountBlocked`.
+ *
  * Mount this inside both <ClerkProvider> and <QueryProvider>.
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
   const { session } = useSession();
   const api = useApiClient();
   const queryClient = useQueryClient();
+  const [isSyncingAccount, setSyncingAccount] = useState(false);
 
   const {
     data: dbUser = null,
     isLoading: isLoadingUser,
+    error,
   } = useQuery<User, ApiClientError>({
     queryKey: queryKeys.auth.me(),
-    queryFn: () => api.get<User>('/auth/me'),
+    queryFn: async () => {
+      try {
+        return await api.get<User>('/auth/me');
+      } catch (err) {
+        if (!(err instanceof ApiClientError) || err.code !== 'USER_NOT_PROVISIONED' || !userId) throw err;
+        setSyncingAccount(true);
+        try {
+          await apiClient.post('/auth/provision', { clerkId: userId }, { skipAuth: true });
+          await getToken({ skipCache: true });
+          return await api.get<User>('/auth/me');
+        } finally {
+          setSyncingAccount(false);
+        }
+      }
+    },
     // Only run when Clerk is done loading and the user is signed in
     enabled: isLoaded && !!isSignedIn,
     // User profile is stable — refetch every 5 minutes or on window focus
@@ -69,9 +91,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [dbUser, session]);
 
-  const refetchUser = () => {
+  // Stable between renders, so the context value below only changes when the account does.
+  const refetchUser = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() });
-  };
+  }, [queryClient]);
+
+  const accountBlocked: AccountBlock | null =
+    error?.code === 'USER_DELETED' ? 'deleted' : error?.code === 'USER_SUSPENDED' ? 'suspended' : null;
 
   const value = useMemo<AuthState>(
     () => ({
@@ -79,9 +105,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isSignedIn: !!isSignedIn,
       dbUser,
       isLoadingUser,
+      isSyncingAccount,
+      accountBlocked,
       refetchUser,
     }),
-    [isLoaded, isSignedIn, dbUser, isLoadingUser]
+    [isLoaded, isSignedIn, dbUser, isLoadingUser, isSyncingAccount, accountBlocked, refetchUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

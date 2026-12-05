@@ -1,6 +1,7 @@
 'use client';
 
 import { useAuthContext } from '@/contexts/auth-context';
+import type { AccountBlock } from '@/types/auth';
 import type { User } from '@/types/user';
 
 /**
@@ -21,12 +22,15 @@ export function useCurrentUser(): {
   user: User | null;
   isLoading: boolean;
   isSignedIn: boolean;
+  /** Set when the account has been deleted or suspended. */
+  accountBlocked: AccountBlock | null;
 } {
-  const { dbUser, isLoadingUser, isSignedIn, isLoaded } = useAuthContext();
+  const { dbUser, isLoadingUser, isSignedIn, isLoaded, accountBlocked } = useAuthContext();
 
   return {
     user: dbUser,
     isLoading: !isLoaded || isLoadingUser,
     isSignedIn,
+    accountBlocked,
   };
 }
