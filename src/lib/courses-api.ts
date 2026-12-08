@@ -148,6 +148,9 @@ function toDetail(c: ApiRecord): CourseDetail | null {
         seconds,
         preview: l.isPreview === true,
         locked: l.isLocked === true,
+        // Enrolled learners: finished or not, and where they stopped watching.
+        done: l.isCompleted === true,
+        watchTime: num(l.watchTime),
         // A storage path rather than a link can't be played.
         videoUrl: video && /^https?:\/\//.test(video) ? video : undefined,
         type: str(l.type),
