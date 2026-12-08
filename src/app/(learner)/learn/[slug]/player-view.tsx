@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Bot, Check, ChevronRight, Download, FileText, Loader2, Lock, Maximize, Pause, Play, SkipBack, SkipForward, VideoOff, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AppLogo } from '@/components/learner/app-header';
 import { clock, formatFileSize, type CourseDetail, type Lesson } from '@/lib/learner-data';
+import { lessonProgressApi, type LessonProgressResult } from '@/lib/lesson-progress-api';
 import { embedUrl } from '@/lib/video';
 import { AriaPanel } from './aria-panel';
 
@@ -18,13 +19,20 @@ const isStream = (url: string) => /\.m3u8(\?|$)/i.test(url);
 /** Stages of an uploaded video before it can be watched. */
 const PREPARING = ['UPLOADING', 'QUEUED', 'PROCESSING'];
 
+/** While a video plays, its position is saved this often. */
+const SAVE_EVERY_MS = 15_000;
+
 /**
  * The course player: the lesson video (with play, seek, speed, volume and full screen), or the text of a
  * reading lesson, the lesson's files to download, Prev / Mark Complete / Next, and the course content
  * list. Lessons with nothing to show say why: locked until the learner enrols, still being prepared, or
  * not uploaded yet.
- * TODO: Save completed lessons to the learner module once it has a progress endpoint; until then
- * Mark Complete only lasts for this visit.
+ *
+ * Enrolled learners' progress is saved (SCRUM-59 / 63): where they are in a video, every 15 seconds while
+ * it plays and whenever they pause, move on or leave (POST /learner/lessons/:id/progress, which also
+ * finishes the lesson at 90% watched); and Mark Complete (POST .../complete). A video picks up where
+ * they stopped, and the course content shows how much of the course is done. For someone previewing
+ * without enrolling, Mark Complete only lasts for the visit.
  */
 export function PlayerView({ course, startLessonId }: { course: CourseDetail; startLessonId: string }) {
   const lessons = useMemo(() => course.curriculum.flatMap((s, si) => s.lessons.map((l, li) => ({ ...l, section: s.title, sectionIndex: si, indexInSection: li, sectionSize: s.lessons.length }))), [course]);
@@ -45,12 +53,59 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
   const playerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
+  const enrolled = !!course.enrolment;
+  const [courseProgress, setCourseProgress] = useState(course.enrolment ? Math.round(course.enrolment.progress) : 0);
+  const [courseComplete, setCourseComplete] = useState(course.enrolment?.status === 'COMPLETED');
+  const [completing, setCompleting] = useState(false);
+  const [progressProblem, setProgressProblem] = useState<string | null>(null);
+  // Where the learner last was in each video (seconds), from the course and then from what we save.
+  const watchTimes = useRef(new Map(lessons.map((l) => [l.id, l.watchTime ?? 0])));
+
   const index = Math.max(0, lessons.findIndex((l) => l.id === currentId));
   const lesson = lessons[index];
+
+  /** Takes in what the API says after saving: the lesson may now be finished, and the course further along. */
+  function applyProgress(result: LessonProgressResult) {
+    if (result.isCompleted) setDone((d) => (d.has(result.lessonId) ? d : new Set(d).add(result.lessonId)));
+    setCourseProgress(result.courseProgressPercentage);
+    if (result.enrolmentStatus === 'COMPLETED') setCourseComplete(true);
+  }
+
+  /** Saves where the learner is in a video, if it has moved on by a few seconds. Best effort: a failed save is tried again next time. */
+  function saveWatchTime(lessonId: string, seconds: number) {
+    if (!enrolled || !Number.isFinite(seconds)) return;
+    const last = watchTimes.current.get(lessonId) ?? 0;
+    if (Math.abs(seconds - last) < 5) return;
+    watchTimes.current.set(lessonId, seconds);
+    lessonProgressApi.saveWatchTime(lessonId, seconds).then(applyProgress, () => watchTimes.current.set(lessonId, last));
+  }
 
   const embed = lesson?.videoUrl ? embedUrl(lesson.videoUrl) : null;
   // Our own controls drive a <video>; an embedded player brings its own.
   const canPlay = !!lesson?.videoUrl && !embed && !failed.has(lesson.id);
+
+  /** Saves where the learner is in the video that's open now. */
+  function saveCurrentVideo() {
+    const v = videoRef.current;
+    if (v && lesson && canPlay) saveWatchTime(lesson.id, v.currentTime);
+  }
+  const saveFromEffect = useEffectEvent(saveCurrentVideo);
+
+  // While the video plays, save the position now and then; and when the learner leaves the page or tab.
+  useEffect(() => {
+    if (!enrolled || !playing) return;
+    const timer = setInterval(() => saveFromEffect(), SAVE_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [enrolled, playing]);
+  useEffect(() => {
+    if (!enrolled) return;
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') saveFromEffect();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [enrolled]);
+
   const streamUrl = canPlay && lesson.videoUrl && isStream(lesson.videoUrl) ? lesson.videoUrl : null;
 
   // Safari plays a stream by itself; other browsers need hls.js, loaded only when a stream is opened.
@@ -110,6 +165,8 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
   function go(to: number) {
     const next = lessons[to];
     if (!next) return;
+    saveCurrentVideo();
+    setProgressProblem(null);
     setCurrentId(next.id);
     setPosition(0);
     setLength(0);
@@ -149,9 +206,22 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
   const VolumeIcon = silent ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
   const volumeShown = silent ? 0 : volume;
 
-  function markComplete() {
-    setDone((d) => new Set(d).add(lesson.id));
-    go(index + 1);
+  async function markComplete() {
+    if (!enrolled) {
+      setDone((d) => new Set(d).add(lesson.id));
+      go(index + 1);
+      return;
+    }
+    setCompleting(true);
+    setProgressProblem(null);
+    try {
+      applyProgress(await lessonProgressApi.complete(lesson.id));
+      go(index + 1);
+    } catch {
+      setProgressProblem("We couldn't save that just now. Please try again.");
+    } finally {
+      setCompleting(false);
+    }
   }
 
   function fullscreen() {
@@ -200,7 +270,7 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
             lessonTitle: lesson.title,
             lessonNumber: index + 1,
             totalLessons: lessons.length,
-            progress: course.enrolment ? Math.round(course.enrolment.progress) : null,
+            progress: enrolled ? courseProgress : null,
           }}
         />
 
@@ -236,14 +306,25 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                   preload="metadata"
                   onClick={togglePlay}
                   onPlay={() => setPlaying(true)}
-                  onPause={() => setPlaying(false)}
+                  onPause={() => {
+                    setPlaying(false);
+                    saveCurrentVideo();
+                  }}
+                  onEnded={saveCurrentVideo}
                   onError={() => {
                     setFailed((f) => new Set(f).add(lesson.id));
                     setPlaying(false);
                   }}
                   onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
                   onLoadedMetadata={(e) => {
-                    setLength(e.currentTarget.duration || lesson.seconds);
+                    const duration = e.currentTarget.duration || lesson.seconds;
+                    setLength(duration);
+                    // Pick up where they stopped, unless they'd nearly finished it (then start again).
+                    const resumeAt = enrolled ? (watchTimes.current.get(lesson.id) ?? 0) : 0;
+                    if (resumeAt > 5 && resumeAt < duration * 0.9) {
+                      e.currentTarget.currentTime = resumeAt;
+                      setPosition(resumeAt);
+                    }
                     e.currentTarget.playbackRate = speed;
                     e.currentTarget.muted = muted;
                     e.currentTarget.volume = volume;
@@ -362,6 +443,11 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                 <p className="type-body mt-1 text-[#5d4a3a]">
                   Section {lesson.sectionIndex + 1} · Lesson {lesson.indexInSection + 1} of {lesson.sectionSize} · {lesson.duration} min
                 </p>
+                {progressProblem && (
+                  <p role="alert" className="mt-1.5 text-[14px] font-medium text-[#f08a6b]">
+                    {progressProblem}
+                  </p>
+                )}
               </div>
               <div className="flex gap-2 sm:gap-[13px]">
                 <button
@@ -376,10 +462,10 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                 <button
                   type="button"
                   onClick={markComplete}
-                  disabled={!canPlay && !embed && !reading}
+                  disabled={(!canPlay && !embed && !reading) || completing}
                   className="flex h-11 flex-[1.7] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-brand-gradient px-3 text-[14px] sm:flex-none sm:px-4 lg:h-[68px] lg:min-w-[168px] lg:flex-col lg:gap-0 lg:text-[16px] font-bold text-white shadow-lg shadow-brand/30 transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {isDone(lesson) ? 'Completed' : 'Mark Complete'}
+                  {completing ? 'Saving…' : isDone(lesson) ? 'Completed' : 'Mark Complete'}
                   <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
                 </button>
                 <button
@@ -427,6 +513,19 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                 {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}
                 {course.duration && ` · ${course.duration} total`}
               </p>
+              {enrolled && (
+                <div className="mt-3">
+                  <div className="flex items-center justify-between text-[13px] lg:text-[14px]">
+                    <span className={courseComplete ? 'font-semibold text-[#5fd3b5]' : 'text-[#a08a78]'}>
+                      {courseComplete ? 'Course complete' : `${lessons.filter(isDone).length} of ${lessons.length} complete`}
+                    </span>
+                    <span className="font-bold text-[#e8a33d]">{courseProgress}%</span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 rounded-full bg-[#2a1a0e]" role="progressbar" aria-label="Course progress" aria-valuenow={courseProgress} aria-valuemin={0} aria-valuemax={100}>
+                    <div className="h-full rounded-full bg-[linear-gradient(90deg,#c1440e,#d4920a)] transition-[width] duration-500" style={{ width: `${courseProgress}%` }} />
+                  </div>
+                </div>
+              )}
             </div>
             {course.curriculum.map((section) => (
               <div key={section.title}>

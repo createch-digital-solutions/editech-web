@@ -14,6 +14,8 @@ export interface Lesson {
   duration: string;
   seconds: number;
   done?: boolean;
+  /** How far into the video the learner got, in seconds (enrolled learners only). */
+  watchTime?: number;
   /** Free to watch before enrolling. */
   preview?: boolean;
   /** Not watchable by this viewer (not enrolled). */
