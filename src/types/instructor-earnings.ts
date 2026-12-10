@@ -55,9 +55,46 @@ export interface RevenueDashboard {
 /** GET /instructor/payouts (newest first, paged). */
 export interface PayoutHistory {
   currency: string;
-  summary: { availableBalance: number; totalPaidOut: number; pendingPayouts: number };
-  items: { id: string; amount: number; status: PayoutStatusCode; paystackTransferCode: string | null; requestedAt: string; paidAt: string | null }[];
+  summary: { availableBalance: number; totalPaidOut: number; pendingPayouts: number; hasLinkedBankAccount?: boolean };
+  items: PayoutItem[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
+}
+
+export interface PayoutItem {
+  id: string;
+  amount: number;
+  status: PayoutStatusCode;
+  paystackTransferCode: string | null;
+  requestedAt: string;
+  paidAt: string | null;
+}
+
+/** GET /instructor/payouts/banks — Nigerian banks Paystack can pay into, A–Z. */
+export interface PayoutBank {
+  name: string;
+  code: string;
+  slug: string;
+}
+
+/** GET or POST /instructor/payouts/bank-account. Only the last 4 digits of the account number are sent back. */
+export interface PayoutBankAccount {
+  linked: boolean;
+  account: {
+    recipientCode: string;
+    accountName: string;
+    bankName: string;
+    bankCode: string;
+    accountNumberLast4: string;
+    currency: string;
+  } | null;
+  message?: string;
+}
+
+/** POST /instructor/payouts — the new request (PENDING, waiting for admin review) and the updated balance. */
+export interface WithdrawalResult {
+  payout: PayoutItem;
+  summary: { availableBalance: number; pendingPayouts: number; totalPaidOut: number };
+  message: string;
 }
 
 /** GET /instructor/analytics. Rates and progress are percentages. */

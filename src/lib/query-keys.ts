@@ -75,6 +75,8 @@ export const instructorKeys = {
   revenue: (period: string, courseId = 'all') => ['instructor', 'revenue', period, courseId] as const,
   analytics: (period: string) => ['instructor', 'analytics', period] as const,
   payouts: () => ['instructor', 'payouts'] as const,
+  bankAccount: () => ['instructor', 'payouts', 'bank-account'] as const,
+  banks: () => ['instructor', 'payouts', 'banks'] as const,
 };
 
 // --- Convenience re-export ---------------------------------------------------

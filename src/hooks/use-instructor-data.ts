@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import { instructorPayoutsApi } from '@/lib/instructor-payouts-api';
 import { queryKeys } from '@/lib/query-keys';
 import type { AnalyticsDashboard, EarningsPeriod, PayoutHistory, RevenueDashboard } from '@/types/instructor-earnings';
 
@@ -38,4 +39,14 @@ export function usePayouts() {
     queryFn: () => apiClient.get<PayoutHistory>('/instructor/payouts', { params: { limit: 100 } }),
     staleTime,
   });
+}
+
+/** GET /instructor/payouts/bank-account — the bank account withdrawals are paid into, if one is linked. */
+export function useBankAccount() {
+  return useQuery({ queryKey: queryKeys.instructor.bankAccount(), queryFn: instructorPayoutsApi.bankAccount, staleTime });
+}
+
+/** GET /instructor/payouts/banks — only fetched while the instructor is choosing a bank; the list rarely changes. */
+export function useBanks(enabled: boolean) {
+  return useQuery({ queryKey: queryKeys.instructor.banks(), queryFn: instructorPayoutsApi.banks, staleTime: 60 * 60 * 1000, enabled });
 }
