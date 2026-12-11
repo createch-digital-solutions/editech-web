@@ -1,12 +1,14 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
-import { ArrowRight, Lock } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Clock, Lock } from 'lucide-react';
 import { EnrolButton } from '@/components/learner/enrol-button';
 import { Stars } from '@/components/learner/stars';
 import { useApiClient } from '@/hooks/use-api-client';
 import { formatPrice, type CourseDetail } from '@/lib/learner-data';
+import { pendingPaymentFor, pendingPaymentSnapshot, savePendingPayment, subscribePendingPayment, type CheckoutSession } from '@/lib/payments-api';
 
 const METHODS = [
   { label: 'Card', emoji: '💳' },
@@ -14,24 +16,19 @@ const METHODS = [
   { label: 'USSD', emoji: '📱' },
 ];
 
-interface CheckoutSession {
-  provider: string;
-  checkoutUrl: string;
-  reference?: string;
-  /** Set when the API has no live payment keys and returned a placeholder link. */
-  mode?: string;
-}
-
 /**
  * Order summary and payment. Pay starts a Paystack transaction (POST /payments/initiate) and sends the
  * learner to Paystack's own page, where they choose card, bank transfer or USSD; card details are
- * never typed into this site. A free course enrols at once (POST /learner/courses/:slug/enroll).
+ * never typed into this site. Paystack sends them back to /checkout/[slug]/processing. The payment is
+ * remembered first, so a learner who closed Paystack's tab finds a link here to check on it. A free
+ * course enrols at once (POST /learner/courses/:slug/enroll).
  */
 export function CheckoutForm({ course }: { course: CourseDetail }) {
   const api = useApiClient();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const isFree = course.price === 0;
+  const pending = pendingPaymentFor(course.slug, useSyncExternalStore(subscribePendingPayment, pendingPaymentSnapshot, () => null));
 
   async function handlePay(e: FormEvent) {
     e.preventDefault();
@@ -45,6 +42,7 @@ export function CheckoutForm({ course }: { course: CourseDetail }) {
         setBusy(false);
         return;
       }
+      if (session.reference) savePendingPayment({ slug: course.slug, reference: session.reference, at: Date.now() });
       window.location.assign(session.checkoutUrl);
     } catch (err) {
       setError(err instanceof Error && err.message ? `We couldn’t start the payment: ${err.message}` : 'We couldn’t start the payment. Please try again.');
@@ -62,6 +60,20 @@ export function CheckoutForm({ course }: { course: CourseDetail }) {
           </>
         ) : (
           <>
+            {pending && (
+              <div className="mb-6 flex flex-col gap-3 rounded-xl border-2 border-[#f5d9a8] bg-[#fdf5e1] px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="status">
+                <p className="flex items-start gap-2 text-[14px] leading-[22px] text-[#7a5200]">
+                  <Clock className="mt-[3px] h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                  You started paying for this course. If money left your account, check its status before paying again.
+                </p>
+                <Link
+                  href={`/checkout/${course.slug}/processing?reference=${encodeURIComponent(pending.reference)}`}
+                  className="flex h-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#d4920a] px-4 text-[14px] font-semibold text-[#7a5200] transition-colors hover:bg-[#fbecc8]"
+                >
+                  Check payment status
+                </Link>
+              </div>
+            )}
             <h2 className="type-section-title text-[#1c0e04]">Payment Method</h2>
             <ul className="mt-[34px] grid grid-cols-3 gap-2.5 sm:gap-[18px]" aria-label="Ways to pay">
               {METHODS.map((m) => (
