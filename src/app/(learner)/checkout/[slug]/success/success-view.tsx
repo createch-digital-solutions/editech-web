@@ -34,7 +34,7 @@ export function SuccessView({ slug, title, price, reference, date }: { slug: str
         {email && (
           <>
             {' '}
-            Paystack sends the receipt to <strong className="break-all">{email}</strong>.
+            A receipt was sent to <strong className="break-all">{email}</strong>.
           </>
         )}
       </p>
