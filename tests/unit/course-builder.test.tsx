@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CourseBuilder } from '@/app/(instructor)/portal/(studio)/courses/new/course-builder';
-import { courseBuilderApi } from '@/lib/course-builder-api';
+import { courseBuilderApi, uploadLessonVideo, UploadError, videoType } from '@/lib/course-builder-api';
+import { ApiClientError } from '@/lib/api-client';
 
 vi.mock('@clerk/nextjs', () => ({
   useUser: () => ({ user: { id: 'user_1', firstName: 'Kofi' }, isLoaded: true, isSignedIn: true }),
 }));
 
-vi.mock('@/lib/course-builder-api', () => ({
+vi.mock('@/lib/course-builder-api', async (importOriginal) => ({
+  // The real format checks and error wording; every call to the API or storage is a mock.
+  ...(await importOriginal<typeof import('@/lib/course-builder-api')>()),
   courseBuilderApi: {
     createCourse: vi.fn().mockResolvedValue({ id: 'course_1', slug: 'pm-101-abcde', status: 'DRAFT' }),
     updateCourse: vi.fn().mockResolvedValue({ id: 'course_1', slug: 'pm-101-abcde', status: 'DRAFT' }),
@@ -19,11 +22,7 @@ vi.mock('@/lib/course-builder-api', () => ({
   },
   uploadLessonVideo: vi.fn(),
   uploadLessonMaterial: vi.fn(),
-  materialType: vi.fn(),
-  MATERIAL_TYPES: { pdf: 'application/pdf' },
-  MATERIAL_MAX_BYTES: 50 * 1024 * 1024,
   videoFileDuration: vi.fn().mockResolvedValue(0),
-  builderErrorText: (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong.'),
 }));
 
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -156,6 +155,52 @@ describe('Instructor — Course builder', () => {
     expect(screen.getByText('1. Intro to React')).toBeInTheDocument();
     expect(screen.getByText('2. Set up your machine')).toBeInTheDocument();
     expect(screen.getByText('No video yet')).toBeInTheDocument();
+  });
+
+  describe('uploading lesson videos', () => {
+    const videoLesson = (id: string, title: string) => ({ id, title, type: 'VIDEO', seconds: 0, isPreview: false, video: 'none' });
+    beforeEach(() => {
+      localStorage.setItem(
+        'createch:course-draft:user_1',
+        JSON.stringify({
+          courseId: 'course_1',
+          step: 1,
+          details: { title: 'PM 101', free: true, price: '', thumbnailUrl: '', tags: '' },
+          sections: [1, 2, 3, 4].map((n) => ({ id: `section_${n}`, title: `Module ${n}`, lessons: [videoLesson(`lesson_${n}`, `Lesson ${n}`)] })),
+        })
+      );
+    });
+    const pick = (lesson: string, name: string, type = 'video/mp4') =>
+      fireEvent.change(screen.getByLabelText(`Video file for ${lesson}`), { target: { files: [new File(['x'], name, { type })] } });
+
+    it('uploads a video to the lesson it was chosen for, in every section', async () => {
+      vi.mocked(uploadLessonVideo).mockResolvedValue('key');
+      render(<CourseBuilder />);
+      fireEvent.click(screen.getByRole('button', { name: /^Curriculum$/ }));
+      for (const n of [1, 2, 3, 4]) pick(`Lesson ${n}`, `module-${n}.mp4`);
+      await waitFor(() => expect(screen.getAllByText('Video added')).toHaveLength(4));
+      for (const n of [1, 2, 3, 4]) expect(uploadLessonVideo).toHaveBeenCalledWith(`lesson_${n}`, expect.any(File), expect.any(Function));
+    });
+
+    it('says why an upload failed, and lets the instructor try again', async () => {
+      vi.mocked(uploadLessonVideo).mockRejectedValueOnce(new ApiClientError(503, 'Service Unavailable', { error: { code: 'TRANSCODE_QUEUE_UNAVAILABLE', message: 'x' } }));
+      render(<CourseBuilder />);
+      fireEvent.click(screen.getByRole('button', { name: /^Curriculum$/ }));
+      pick('Lesson 2', 'module-2.mp4');
+      expect(await screen.findByRole('alert')).toHaveTextContent("The video uploaded, but our server couldn't start processing it");
+      expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+    });
+
+    it("refuses a format the API won't take, with the formats it does", async () => {
+      vi.mocked(uploadLessonVideo).mockImplementation(async (_id, file) => {
+        if (!videoType(file)) throw new UploadError('format');
+        return 'key';
+      });
+      render(<CourseBuilder />);
+      fireEvent.click(screen.getByRole('button', { name: /^Curriculum$/ }));
+      pick('Lesson 3', 'module-3.avi', 'video/x-msvideo');
+      expect(await screen.findByRole('alert')).toHaveTextContent("This video format isn't supported. Use MP4, MOV, WebM or MKV.");
+    });
   });
 
   it('picks the draft back up after a refresh', () => {
