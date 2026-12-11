@@ -79,6 +79,13 @@ export const instructorKeys = {
   banks: () => ['instructor', 'payouts', 'banks'] as const,
 };
 
+// --- Quizzes -----------------------------------------------------------------
+
+export const quizKeys = {
+  forLesson: (lessonId: string) => ['quiz', 'lesson', lessonId] as const,
+  attempts: (quizId: string) => ['quiz', quizId, 'attempts'] as const,
+};
+
 // --- Convenience re-export ---------------------------------------------------
 
 export const queryKeys = {
@@ -87,4 +94,5 @@ export const queryKeys = {
   enrolments: enrolmentKeys,
   users: userKeys,
   instructor: instructorKeys,
+  quiz: quizKeys,
 };

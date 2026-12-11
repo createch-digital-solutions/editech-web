@@ -1,6 +1,6 @@
 /**
  * Learner-area types and formatting helpers. Everything shown comes from the API (see courses-api.ts
- * and GET /auth/me); screens whose backend module does not exist yet (quizzes, certificates, badges,
+ * and GET /auth/me); screens whose backend module does not exist yet (certificates, badges,
  * the AI coach) show an empty state rather than sample content.
  */
 
@@ -29,6 +29,16 @@ export interface Lesson {
   content?: string;
   /** Files to download with the lesson (slides, worksheets). */
   materials?: LessonMaterial[];
+  /** The lesson's quiz, when it has one with questions (only sent to viewers who can open the lesson). */
+  quiz?: LessonQuizInfo;
+}
+
+export interface LessonQuizInfo {
+  id: string;
+  title: string;
+  /** Score needed to pass, 1–100%. */
+  passMark: number;
+  questions: number;
 }
 
 export interface LessonMaterial {
@@ -130,20 +140,6 @@ export const initialsOf = (name: string) =>
     .join('');
 
 // --- Shapes for screens whose API does not exist yet --------------------------------
-
-export interface QuizQuestion {
-  prompt: string;
-  /** A word in the prompt shown as code. */
-  code?: string;
-  options: string[];
-  answer: number;
-}
-
-export interface Quiz {
-  title: string;
-  seconds: number;
-  questions: QuizQuestion[];
-}
 
 export interface Certificate {
   id: string;
