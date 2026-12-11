@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Bot, Check, ChevronRight, Download, FileText, Loader2, Lock, Maximize, Pause, Play, SkipBack, SkipForward, VideoOff, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bot, Check, ChevronRight, Download, FileText, ListChecks, Loader2, Lock, Maximize, Pause, Play, SkipBack, SkipForward, VideoOff, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AppLogo } from '@/components/learner/app-header';
 import { clock, formatFileSize, type CourseDetail, type Lesson } from '@/lib/learner-data';
@@ -479,6 +479,26 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                 </button>
               </div>
             </div>
+
+            {lesson.quiz && (
+              <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-t border-[#2a1a0e] bg-[#140b05] px-4 py-4 sm:px-[37px] sm:py-5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2a1a0e] text-[#e8a33d]" aria-hidden="true">
+                  <ListChecks className="h-5 w-5" strokeWidth={2} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-[15px] font-semibold text-white">{lesson.quiz.title}</h2>
+                  <p className="text-[13px] text-[#8a7462]">
+                    {lesson.quiz.questions} {lesson.quiz.questions === 1 ? 'question' : 'questions'} · pass mark {lesson.quiz.passMark}%
+                  </p>
+                </div>
+                <Link
+                  href={`/learn/${course.slug}/quiz?lesson=${lesson.id}`}
+                  className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#fdf3e7] px-5 text-[14px] font-bold text-[#1c0e04] transition-opacity hover:opacity-90 sm:w-auto"
+                >
+                  Take the quiz <ArrowRight className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                </Link>
+              </div>
+            )}
 
             {lesson.materials && (
               <div className="shrink-0 border-t border-[#2a1a0e] bg-[#140b05] px-4 py-4 sm:px-[37px] sm:py-5">
