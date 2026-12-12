@@ -26,6 +26,7 @@ const DAVID: QaAuthor = {
 export const QUESTIONS: QaQuestion[] = [
   {
     id: 'q1',
+    courseId: 'sample-course',
     title:
       "Why doesn't my child component update when I change a prop inside it?",
     content:
@@ -37,6 +38,7 @@ export const QUESTIONS: QaQuestion[] = [
   },
   {
     id: 'q2',
+    courseId: 'sample-course',
     title: 'Is it okay to pass a whole object as a prop?',
     content:
       'Or should I split it into separate props? The lesson does both and I am not sure when to use which.',
@@ -47,6 +49,7 @@ export const QUESTIONS: QaQuestion[] = [
   },
   {
     id: 'q3',
+    courseId: 'sample-course',
     title: "What's the difference between state and props, in one sentence?",
     content:
       'Trying to explain it to a friend and I keep going around in circles.',

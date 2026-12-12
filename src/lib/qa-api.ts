@@ -11,11 +11,14 @@ import type { QaQuestion } from '@/types/qa';
 const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 export const qaApi = {
-  /** The questions, as a page of results. Planned: GET /courses/:courseId/discussions. */
-  list: async (): Promise<PaginatedResult<QaQuestion>> => {
+  /**
+   * A course's questions, as a page of results. Planned: GET /courses/:courseId/discussions.
+   * Until it exists, every course shows the same examples, marked as that course's.
+   */
+  list: async (courseId: string): Promise<PaginatedResult<QaQuestion>> => {
     await pause();
     return {
-      data: QUESTIONS,
+      data: QUESTIONS.map((question) => ({ ...question, courseId })),
       pagination: {
         page: 1,
         limit: QUESTIONS.length,

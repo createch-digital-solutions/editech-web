@@ -10,6 +10,8 @@ export interface QaAuthor {
 
 export interface QaQuestion {
   id: string;
+  /** The course this question was asked in. */
+  courseId: string;
   title: string;
   content: string;
   author: QaAuthor;
