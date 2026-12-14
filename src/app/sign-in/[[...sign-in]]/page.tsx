@@ -95,14 +95,16 @@ function SignInContent() {
 
   const loading = fetchStatus === 'fetching' || isSubmitting;
 
-  // Auto-redirect if already signed in
+  // Someone who arrives already signed in goes straight on. Not while this page is finishing a sign-in
+  // itself: that sets up the account and then loads the next page once, and a second redirect here
+  // would show the page and then load it all over again.
   useEffect(() => {
-    if (isUserLoaded && isSignedIn) {
+    if (isUserLoaded && isSignedIn && !isSubmitting) {
       const role = user?.publicMetadata?.role as string | undefined;
       const destination = getAuthDestination(redirectUrl, role);
       router.replace(destination);
     }
-  }, [isUserLoaded, isSignedIn, user, redirectUrl, router]);
+  }, [isUserLoaded, isSignedIn, isSubmitting, user, redirectUrl, router]);
 
   /** Once the session is finalized: provisions the account if needed (JIT) and says where to go next. */
   const destinationAfterSignIn = () => postAuthDestination(redirectUrl);
