@@ -14,7 +14,11 @@ function length(minutes: number) {
   return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`;
 }
 
-/** A course the learner is enrolled in: cover, facts and how far along they are; opens the course player. */
+/**
+ * A course the learner is enrolled in: cover, facts and how far along they are; opens the course player.
+ * The card sizes itself to its own width, not the screen's (it can be narrow beside an open sidebar):
+ * a smaller cover leaves the text room, and the progress line wraps rather than spilling out.
+ */
 export function EnrolmentCard({ enrolment }: { enrolment: Enrolment }) {
   const { course } = enrolment;
   const done = enrolment.status === 'COMPLETED' || enrolment.progressPercentage >= 100;
@@ -22,15 +26,25 @@ export function EnrolmentCard({ enrolment }: { enrolment: Enrolment }) {
   const facts = [course.instructorName, `${course.totalLessons} ${course.totalLessons === 1 ? 'lesson' : 'lessons'}`, length(course.totalDuration)].filter(Boolean);
 
   return (
-    <li>
+    <li className="@container">
       <Link
         href={`/learn/${course.slug}`}
-        className="group flex h-full gap-3.5 rounded-2xl border border-[#e8d5bb] bg-[#fffdf9] p-3 shadow-sm transition-shadow hover:shadow-md sm:gap-4 sm:p-3.5"
+        className="group flex h-full gap-3 rounded-2xl border border-[#e8d5bb] bg-[#fffdf9] p-3 shadow-sm transition-shadow hover:shadow-md @sm:gap-4 @sm:p-3.5"
       >
-        <Image src={cover(course.thumbnailUrl)} alt="" width={240} height={135} unoptimized className="aspect-video w-28 shrink-0 self-start rounded-lg object-cover sm:w-36" />
+        <Image
+          src={cover(course.thumbnailUrl)}
+          alt=""
+          width={240}
+          height={135}
+          unoptimized
+          className="aspect-video w-24 shrink-0 self-start rounded-lg object-cover @sm:w-28 @lg:w-36"
+        />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h3 className="type-card-title line-clamp-2 text-[#1c0e04] group-hover:text-brand">{course.title}</h3>
-          <p className="type-small mt-0.5 truncate text-[#7a6655]">{facts.join(' · ')}</p>
+          {/* A size smaller than a catalogue card's title; the facts may wrap rather than being cut off. */}
+          <h3 className="line-clamp-2 font-display text-[16px] font-bold leading-[22px] text-[#1c0e04] group-hover:text-brand" title={course.title}>
+            {course.title}
+          </h3>
+          <p className="type-small mt-1 line-clamp-2 text-[#7a6655]">{facts.join(' · ')}</p>
           <div className="mt-auto pt-2.5">
             {done ? (
               <p className="type-small flex items-center gap-1 font-semibold text-[#0d5c3a]">
@@ -49,9 +63,9 @@ export function EnrolmentCard({ enrolment }: { enrolment: Enrolment }) {
                 >
                   <div className="h-full rounded-full bg-brand-gradient" style={{ width: `${Math.max(enrolment.progressPercentage, started ? 4 : 0)}%` }} />
                 </div>
-                <p className="type-small mt-1.5 flex items-center justify-between gap-2 text-[#7a6655]">
-                  {started ? `${enrolment.progressPercentage}% complete` : 'Not started'}
-                  <span className="flex items-center gap-1 font-semibold text-brand">
+                <p className="type-small mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[#7a6655]">
+                  <span className="whitespace-nowrap">{started ? `${enrolment.progressPercentage}% complete` : 'Not started'}</span>
+                  <span className="flex items-center gap-1 whitespace-nowrap font-semibold text-brand">
                     {started ? 'Continue' : 'Start'}
                     <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2.4} aria-hidden="true" />
                   </span>
