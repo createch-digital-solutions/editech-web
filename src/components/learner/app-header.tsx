@@ -10,9 +10,9 @@ import { getRoleDashboard } from '@/lib/auth-redirect';
 import { useRole } from '@/hooks/auth/use-role';
 import { Logo } from '@/components/landing/logo';
 import { AccountMenu } from './account-menu';
-import { hasOwnSidebar, NavDrawer } from './learner-sidebar';
+import { NavDrawer } from './learner-sidebar';
 
-/** Shown beside the search on pages where the menu rail makes way for the page's own sidebar. */
+/** Shown beside the logo on every page for a signed-in learner (laptops and up). */
 const TOP_LINKS = [
   { href: '/dashboard', label: 'Dashboard', match: (p: string) => p === '/dashboard' },
   { href: '/courses', label: 'Catalogue', match: (p: string) => p.startsWith('/courses') },
@@ -97,9 +97,9 @@ function HeaderSearch({ className, autoFocus }: { className?: string; autoFocus?
 }
 
 /**
- * Top bar of the learner area: menu button (opens the side menu), logo, course search, then
- * notifications and the account menu. Signed-out visitors (public catalogue and course pages) get
- * Log In / Get Started Free on the right instead.
+ * Top bar of the learner area: logo with Dashboard and Catalogue (signed in, laptops and up), course
+ * search, then notifications, the account menu and the menu button (phones and tablets). Signed-out
+ * visitors (public catalogue and course pages) get Log In / Get Started Free on the right instead.
  */
 export function AppHeader() {
   const { isLoaded, isSignedIn } = useUser();
@@ -121,7 +121,7 @@ export function AppHeader() {
           <Link href={home} aria-label="Createch Elevate home" className="shrink-0">
             <AppLogo />
           </Link>
-          {isSignedIn && hasOwnSidebar(pathname) && (
+          {isSignedIn && (
             <nav aria-label="Main" className="ml-auto hidden items-center gap-1 lg:flex">
               {TOP_LINKS.map((l) => {
                 const active = l.match(pathname);

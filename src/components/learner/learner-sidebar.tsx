@@ -80,8 +80,8 @@ const ACCOUNT: NavItem[] = [
 const PUBLIC_ITEMS: NavItem[] = [{ href: '/courses', label: 'Explore courses', icon: ExploreIcon, match: (p) => p.startsWith('/courses') }];
 
 /**
- * Pages with a sidebar of their own (the catalogue's filters): the menu bar steps aside there and the top
- * bar links back to the dashboard and the catalogue instead.
+ * Pages with a sidebar of their own (the catalogue's filters): the menu bar steps aside there. The top
+ * bar's Dashboard and Catalogue links switch between the two.
  */
 export function hasOwnSidebar(pathname: string) {
   return pathname === '/courses';
@@ -130,7 +130,8 @@ export function SidebarRail() {
   const { isLoaded, isSignedIn } = useUser();
   const pathname = usePathname();
   const open = useSyncExternalStore(subscribe, readOpen, () => false);
-  const main = useMainItems(!!isSignedIn);
+  // The top bar's Catalogue link replaces Explore here (the phone menu keeps it: phones have no top-bar links).
+  const main = useMainItems(!!isSignedIn).filter((item) => item.href !== '/courses');
   // The name beside an icon: drawn outside the bar (fixed), so the bar can scroll without cutting it off.
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
   const show = (label: string) => (e: SyntheticEvent<HTMLElement>) => {
