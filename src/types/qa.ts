@@ -8,6 +8,13 @@ export interface QaAuthor {
   role: QaRole;
 }
 
+/** The lecture a question is about. */
+export interface QaLecture {
+  id: string;
+  /** Its position in the course, as shown: "Lecture 12". */
+  number: number;
+}
+
 export interface QaQuestion {
   id: string;
   /** The course this question was asked in. */
@@ -15,7 +22,10 @@ export interface QaQuestion {
   title: string;
   content: string;
   author: QaAuthor;
+  lecture?: QaLecture;
   createdAt: string;
   upvotes: number;
   replyCount: number;
+  /** An instructor has replied: the green "Instructor replied" label. */
+  instructorReplied: boolean;
 }

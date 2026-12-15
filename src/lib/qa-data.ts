@@ -32,9 +32,11 @@ export const QUESTIONS: QaQuestion[] = [
     content:
       "I'm passing count into a Counter component and increasing it on click, but the number never changes.",
     author: TUNDE,
+    lecture: { id: 'lec-12', number: 12 },
     createdAt: hoursAgo(2),
     upvotes: 8,
     replyCount: 4,
+    instructorReplied: true,
   },
   {
     id: 'q2',
@@ -43,9 +45,11 @@ export const QUESTIONS: QaQuestion[] = [
     content:
       'Or should I split it into separate props? The lesson does both and I am not sure when to use which.',
     author: CHIOMA,
+    lecture: { id: 'lec-12', number: 12 },
     createdAt: hoursAgo(24),
     upvotes: 3,
     replyCount: 1,
+    instructorReplied: false,
   },
   {
     id: 'q3',
@@ -54,8 +58,10 @@ export const QUESTIONS: QaQuestion[] = [
     content:
       'Trying to explain it to a friend and I keep going around in circles.',
     author: DAVID,
+    lecture: { id: 'lec-11', number: 11 },
     createdAt: hoursAgo(72),
     upvotes: 12,
     replyCount: 9,
+    instructorReplied: true,
   },
 ];
