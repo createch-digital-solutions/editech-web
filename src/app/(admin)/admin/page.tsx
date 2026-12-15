@@ -7,8 +7,9 @@ import { cn } from '@/lib/utils';
 import { apiClient } from '@/lib/api-client';
 import { card, primaryButton, StatCard } from '@/components/instructor/studio-parts';
 import { BarChart, Meter, outlineButton, SampleDataNote } from '@/components/admin/admin-parts';
+import { useAdminCourses } from '@/hooks/use-admin-courses';
 import { useAdminUsers } from '@/hooks/use-admin-users';
-import { MONTHLY_SIGNUPS, OVERVIEW, REVIEW_QUEUE, TOP_CATEGORIES } from '@/lib/admin-data';
+import { MONTHLY_SIGNUPS, OVERVIEW, TOP_CATEGORIES } from '@/lib/admin-data';
 import { monthLabels, naira } from '@/lib/instructor-data';
 
 /** GET /health: whether the API and its database answer. */
@@ -30,20 +31,21 @@ function exportReport(rows: [string, string | number][]) {
 
 /**
  * /admin — platform overview: users, courses, revenue, reviews waiting, growth, what needs attention and
- * top categories. Total users and instructors awaiting approval are real (GET /admin/users); the rest is
- * still sample data.
+ * top categories. Total users and instructors awaiting approval (GET /admin/users) and courses waiting
+ * for review (GET /admin/courses) are real; the rest is still sample data.
  */
 export default function AdminOverviewPage() {
   const health = useSystemStatus();
   const counts = useAdminUsers({ limit: 1 }).data?.counts;
   const pendingInstructors = counts?.pendingInstructors;
   const totalUsers = counts?.total;
+  const pendingReviews = useAdminCourses({ limit: 1 }).data?.counts.pending;
   const labels = monthLabels();
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const up = health.data?.status === 'ok' && health.data.services?.database !== 'down';
 
   const actions = [
-    { label: 'Course Reviews', count: REVIEW_QUEUE.length, color: 'text-[#d4920a]', href: '/admin/courses' },
+    { label: 'Course Reviews', count: pendingReviews ?? '–', color: 'text-[#d4920a]', href: '/admin/courses' },
     { label: 'Payout Requests', count: OVERVIEW.payoutRequests, color: 'text-[#0d5c3a]' },
     { label: 'User Reports', count: OVERVIEW.userReports, color: 'text-[#b42318]' },
     { label: 'Instructor Verif.', count: pendingInstructors ?? '–', color: 'text-[#1e2a78]', href: '/admin/users?filter=pending' },
@@ -71,7 +73,7 @@ export default function AdminOverviewPage() {
                 ['Total users', totalUsers ?? ''],
                 ['Active courses', OVERVIEW.activeCourses],
                 ['Monthly revenue (NGN)', OVERVIEW.monthlyRevenue],
-                ['Pending reviews', REVIEW_QUEUE.length],
+                ['Pending reviews', pendingReviews ?? ''],
                 ['Instructors awaiting approval', pendingInstructors ?? ''],
               ])
             }
@@ -90,7 +92,7 @@ export default function AdminOverviewPage() {
         <StatCard icon={<Users className="h-5 w-5 text-[#1e2a78]" strokeWidth={1.9} />} tint="bg-[#ecedf3]" label="Total Users" value={totalUsers !== undefined ? totalUsers.toLocaleString('en-NG') : '–'} />
         <StatCard icon={<BookOpen className="h-5 w-5 text-brand" strokeWidth={1.9} />} tint="bg-[#fbebe2]" label="Active Courses" value={String(OVERVIEW.activeCourses)} trend={OVERVIEW.coursesTrend} />
         <StatCard icon={<DollarSign className="h-5 w-5 text-[#0d5c3a]" strokeWidth={1.9} />} tint="bg-[#e6f0ea]" label="Monthly Revenue" value={naira(OVERVIEW.monthlyRevenue)} trend={OVERVIEW.revenueTrend} />
-        <StatCard icon={<Clock className="h-5 w-5 text-[#d4920a]" strokeWidth={1.9} />} tint="bg-[#fbf3e0]" label="Pending Reviews" value={String(REVIEW_QUEUE.length)} />
+        <StatCard icon={<Clock className="h-5 w-5 text-[#d4920a]" strokeWidth={1.9} />} tint="bg-[#fbf3e0]" label="Pending Reviews" value={pendingReviews !== undefined ? pendingReviews.toLocaleString('en-NG') : '–'} />
       </section>
 
       {/* Breakpoints in rem so the 3-column one sorts after md (48rem) and wins from 1100px up. */}
