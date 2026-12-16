@@ -12,6 +12,7 @@ const isPublicRoute = createRouteMatcher([
   '/sso-callback(.*)',
   '/unauthorized(.*)',
   '/courses(.*)',
+  '/pricing(.*)',
   // Local-development API forwarding (next.config.ts); the API does its own auth.
   '/backend(.*)',
 ]);

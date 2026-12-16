@@ -8,6 +8,7 @@ import { formatPrice, LEVEL_LABELS, type CourseDetail } from '@/lib/learner-data
 import { CourseTabs, type Review } from './course-tabs';
 import { PreviewButton, PreviewCover, PreviewProvider, type PreviewLesson } from './course-preview';
 import { EnrollBar } from './enroll-bar';
+import { PaidEnrol } from './paid-enrol';
 
 const INCLUDED = ['Full lifetime access', 'Certificate of completion', 'AI Learning Coach (Aria)', 'Downloadable resources'];
 
@@ -133,6 +134,8 @@ export function CourseDetailView({
                   <EnrolButton slug={course.slug} className={enrolClass}>
                     {enrolLabel}
                   </EnrolButton>
+                ) : !course.enrolment ? (
+                  <PaidEnrol slug={course.slug} href={enrolHref} label={enrolLabel} className={enrolClass} />
                 ) : (
                   <Link href={enrolHref} className={enrolClass}>
                     {enrolLabel}
@@ -198,6 +201,7 @@ export function CourseDetailView({
         href={enrolHref}
         cta={enrolLabel}
         enrolSlug={freeEnrol ? course.slug : undefined}
+        paidSlug={!course.enrolment && !freeEnrol ? course.slug : undefined}
         inert={previewMode}
       />
     </main>

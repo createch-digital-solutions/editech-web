@@ -8,13 +8,14 @@ import { Bell, BookOpen, CreditCard, Lock, Pencil, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FormError } from '@/components/auth/form-controls';
 import { LearnerAvatar } from '@/components/learner/app-header';
+import { BillingSection } from './billing-section';
 
 // `short` labels the five tabs that share a phone's width.
 const SECTIONS = [
   { id: 'account', label: 'Account', short: 'Account', icon: User, about: '' },
   { id: 'notifications', label: 'Notifications', short: 'Alerts', icon: Bell, about: 'Choose which emails and reminders you get about your courses and your streak.' },
   { id: 'privacy', label: 'Privacy', short: 'Privacy', icon: Lock, about: 'Control what other learners can see about you and manage your data.' },
-  { id: 'billing', label: 'Billing', short: 'Billing', icon: CreditCard, about: 'See your payments and receipts for the courses you have bought.' },
+  { id: 'billing', label: 'Billing', short: 'Billing', icon: CreditCard, about: 'Your Pro subscription: your plan, when it renews, your card, and cancelling.' },
   { id: 'learning', label: 'Learning Prefs', short: 'Learning', icon: BookOpen, about: 'Set your daily goal, your reminder time and the topics you want to learn.' },
 ] as const;
 
@@ -223,14 +224,14 @@ function SettingsContent() {
 
         <div className="mt-5 max-w-[860px] lg:mt-10">
           <h2 className="type-section-title text-[#1c0e04]">{current.label === 'Account' ? 'Account Settings' : current.label}</h2>
-          {active === 'account' ? <AccountSection /> : <ComingSoon section={current} />}
+          {active === 'account' ? <AccountSection /> : active === 'billing' ? <BillingSection /> : <ComingSoon section={current} />}
         </div>
       </main>
     </div>
   );
 }
 
-/** /settings — account details (designed) and, as they arrive, notification, privacy, billing and learning settings. */
+/** /settings — account details (designed), billing (the Pro subscription) and, as they arrive, notification, privacy and learning settings. */
 export default function SettingsPage() {
   return (
     <Suspense fallback={<div className="flex-1" />}>
