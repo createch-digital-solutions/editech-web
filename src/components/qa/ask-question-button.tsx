@@ -6,7 +6,7 @@ export function AskQuestionButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-11 cursor-pointer items-center rounded-lg bg-brand-gradient px-6 font-body text-[15px] font-bold text-white shadow-md shadow-brand/30 transition-opacity hover:opacity-90 lg:h-[50px] lg:px-[30px] lg:text-[19px]"
+      className="inline-flex h-11 cursor-pointer items-center rounded-lg bg-brand-gradient px-6 font-body text-[15px] font-bold text-white shadow-md shadow-brand/30 transition-opacity hover:opacity-90"
     >
       Ask a new question
     </button>

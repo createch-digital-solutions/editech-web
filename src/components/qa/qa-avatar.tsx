@@ -22,7 +22,7 @@ export function QaAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        'flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-body text-[14px] font-bold text-white sm:h-12 sm:w-12 lg:h-14 lg:w-14 lg:text-[17px]',
+        'flex h-12 w-12 shrink-0 items-center justify-center rounded-full font-body text-[15px] font-bold text-white',
         colourFor(name),
         className
       )}

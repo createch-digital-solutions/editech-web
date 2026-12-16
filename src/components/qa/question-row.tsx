@@ -24,11 +24,7 @@ function Count({
       )}
     >
       {value}
-      <Icon
-        className="h-4 w-4 lg:h-5 lg:w-5"
-        strokeWidth={2}
-        aria-hidden="true"
-      />
+      <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
       <span className="sr-only">{label}</span>
     </span>
   );
@@ -74,7 +70,7 @@ export function QuestionRow({
         <QaAvatar name={author.name} />
 
         <span className="min-w-0 flex-1">
-          <span className="block font-body text-[16px] font-bold leading-[22px] text-[#1c0e04] transition-colors group-hover:text-brand sm:text-[17px] sm:leading-6 lg:text-[21px] lg:leading-[29px]">
+          <span className="block font-body text-[16px] font-bold leading-6 text-[#1c0e04] transition-colors group-hover:text-brand sm:text-[17px]">
             {title}
           </span>
           <span className="type-body mt-1 block truncate text-[#3d2b1f]">
