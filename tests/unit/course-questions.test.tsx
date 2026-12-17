@@ -17,6 +17,7 @@ const renderList = () =>
     >
       <CourseQuestions
         courseId="course-1"
+        instructorName="Kofi Mensah"
         onOpenQuestion={onOpenQuestion}
         onAskQuestion={onAskQuestion}
       />
@@ -70,5 +71,32 @@ describe('Course Q&A — all questions (SCRUM-81)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(QUESTIONS[0].title)).toBeInTheDocument();
+  });
+
+  it('shows "No questions yet" for a course nobody has asked about, and lets the learner ask', async () => {
+    vi.spyOn(qaApi, 'list').mockResolvedValueOnce({
+      data: [],
+      pagination: {
+        page: 1,
+        limit: 6,
+        total: 0,
+        totalPages: 1,
+        hasNext: false,
+        hasPrev: false,
+      },
+    });
+    renderList();
+
+    expect(await screen.findByText('No questions yet')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Your classmates and Kofi Mensah, the instructor/)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Still looking for an answer?')
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask a new question' }));
+    expect(onAskQuestion).toHaveBeenCalledTimes(1);
   });
 });

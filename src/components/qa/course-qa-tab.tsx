@@ -11,6 +11,7 @@ export function CourseQaTab({ course }: { course: CourseDetail }) {
   return (
     <CourseQuestions
       courseId={course.id}
+      instructorName={course.instructor}
       onOpenQuestion={() => undefined}
       onAskQuestion={() => undefined}
     />

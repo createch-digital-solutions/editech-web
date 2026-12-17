@@ -2,6 +2,7 @@
 
 import { useCourseQuestions } from '@/hooks/use-course-qa';
 import { AskQuestionButton } from './ask-question-button';
+import { NoQuestions } from './no-questions';
 import { QuestionRow } from './question-row';
 
 /** Grey placeholder rows in the shape of the list, while the questions load. */
@@ -32,10 +33,13 @@ function QuestionsLoading() {
  */
 export function CourseQuestions({
   courseId,
+  instructorName,
   onOpenQuestion,
   onAskQuestion,
 }: {
   courseId: string;
+  /** Who teaches the course, named on the "No questions yet" screen. */
+  instructorName: string;
   onOpenQuestion: (questionId: string) => void;
   onAskQuestion: () => void;
 }) {
@@ -62,6 +66,11 @@ export function CourseQuestions({
           Try again
         </button>
       </div>
+    );
+  }
+  if (page.pagination.total === 0) {
+    return (
+      <NoQuestions instructorName={instructorName} onAsk={onAskQuestion} />
     );
   }
 
