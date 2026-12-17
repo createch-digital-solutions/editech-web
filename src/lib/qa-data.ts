@@ -1,4 +1,4 @@
-import type { QaAuthor, QaQuestion } from '@/types/qa';
+import type { QaAuthor, QaLecture, QaQuestion } from '@/types/qa';
 
 /**
  * Example questions for the course Q&A (SCRUM-81), which isn't connected to the API yet because the
@@ -23,6 +23,14 @@ const DAVID = author('u-david', 'David Okafor');
 const FATIMA = author('u-fatima', 'Fatima Adamu');
 const SAMUEL = author('u-samuel', 'Samuel Ige');
 const NGOZI = author('u-ngozi', 'Ngozi Adeyemi');
+/** The signed-in learner in these examples. */
+const ME = author('u-me', 'Ada Okoro');
+
+/** The course's lectures, for the lecture filter. Examples until the API sends the course's own. */
+export const QA_LECTURES: QaLecture[] = [11, 12, 13, 14, 15].map((number) => ({
+  id: `lec-${number}`,
+  number,
+}));
 
 export const QUESTIONS: QaQuestion[] = [
   {
@@ -38,6 +46,8 @@ export const QUESTIONS: QaQuestion[] = [
     upvotes: 8,
     replyCount: 4,
     instructorReplied: true,
+    isFollowing: false,
+    isMine: false,
   },
   {
     id: 'q2',
@@ -51,6 +61,8 @@ export const QUESTIONS: QaQuestion[] = [
     upvotes: 3,
     replyCount: 1,
     instructorReplied: false,
+    isFollowing: false,
+    isMine: false,
   },
   {
     id: 'q3',
@@ -64,6 +76,8 @@ export const QUESTIONS: QaQuestion[] = [
     upvotes: 12,
     replyCount: 9,
     instructorReplied: true,
+    isFollowing: true,
+    isMine: false,
   },
   {
     id: 'q4',
@@ -76,6 +90,8 @@ export const QUESTIONS: QaQuestion[] = [
     upvotes: 6,
     replyCount: 2,
     instructorReplied: true,
+    isFollowing: false,
+    isMine: false,
   },
   {
     id: 'q5',
@@ -89,6 +105,8 @@ export const QUESTIONS: QaQuestion[] = [
     upvotes: 2,
     replyCount: 0,
     instructorReplied: false,
+    isFollowing: false,
+    isMine: false,
   },
   {
     id: 'q6',
@@ -102,6 +120,8 @@ export const QUESTIONS: QaQuestion[] = [
     upvotes: 5,
     replyCount: 3,
     instructorReplied: true,
+    isFollowing: false,
+    isMine: false,
   },
   {
     id: 'q7',
@@ -114,5 +134,22 @@ export const QUESTIONS: QaQuestion[] = [
     upvotes: 1,
     replyCount: 0,
     instructorReplied: false,
+    isFollowing: false,
+    isMine: false,
+  },
+  {
+    id: 'q8',
+    courseId: 'sample-course',
+    title: 'How do I share state between two sibling components?',
+    content:
+      'Both need the same selectedId, but neither is the parent of the other.',
+    author: ME,
+    lecture: { id: 'lec-13', number: 13 },
+    createdAt: hoursAgo(24 * 3),
+    upvotes: 1,
+    replyCount: 0,
+    instructorReplied: false,
+    isFollowing: false,
+    isMine: true,
   },
 ];

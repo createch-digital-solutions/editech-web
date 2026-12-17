@@ -28,4 +28,25 @@ export interface QaQuestion {
   replyCount: number;
   /** An instructor has replied: the green "Instructor replied" label. */
   instructorReplied: boolean;
+  /** The signed-in learner follows this question. */
+  isFollowing: boolean;
+  /** The signed-in learner asked this question. */
+  isMine: boolean;
+}
+
+/** "Sort by" on the questions list. */
+export type QaSort = 'recommended' | 'newest' | 'upvotes';
+
+/** "Filter questions" on the questions list. */
+export type QaFilter = 'all' | 'following' | 'mine' | 'no-replies';
+
+/** What the questions list can ask for. Everything is optional. */
+export interface QaListQuery {
+  search?: string;
+  /** A lecture's id; empty or missing means all lectures. */
+  lectureId?: string;
+  sort?: QaSort;
+  filter?: QaFilter;
+  page?: number;
+  limit?: number;
 }

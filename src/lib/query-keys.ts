@@ -19,6 +19,7 @@
  */
 
 // --- Auth --------------------------------------------------------------------
+import type { QaListQuery } from '@/types/qa';
 
 export const authKeys = {
   _root: () => ['auth'] as const,
@@ -85,7 +86,8 @@ export const instructorKeys = {
 
 export const qaKeys = {
   _root: () => ['qa'] as const,
-  list: (courseId: string) => ['qa', 'course', courseId, 'list'] as const,
+  list: (courseId: string, query: Omit<QaListQuery, 'page' | 'limit'> = {}) =>
+    ['qa', 'course', courseId, 'list', query] as const,
 };
 
 // --- Convenience re-export ---------------------------------------------------

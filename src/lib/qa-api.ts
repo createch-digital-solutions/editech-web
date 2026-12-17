@@ -1,6 +1,6 @@
 import { QUESTIONS } from '@/lib/qa-data';
 import type { PaginatedResult } from '@/types/api';
-import type { QaQuestion } from '@/types/qa';
+import type { QaListQuery, QaQuestion } from '@/types/qa';
 
 /**
  * Course Q&A calls (SCRUM-81). The backend has no Q&A endpoints yet, so these answer from the example
@@ -10,25 +10,54 @@ import type { QaQuestion } from '@/types/qa';
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
 
+const time = (question: QaQuestion) => Date.parse(question.createdAt);
+
 export const qaApi = {
   /**
-   * One page of a course's questions. Planned: GET /courses/:courseId/discussions?page=&limit=.
+   * One page of a course's questions, searched, filtered and sorted. Planned:
+   * GET /courses/:courseId/discussions with search, lecture, sort, filter, page and limit.
    * Until it exists, every course shows the same examples, marked as that course's.
    */
   list: async (
     courseId: string,
-    { page = 1, limit = 6 }: { page?: number; limit?: number } = {}
+    query: QaListQuery = {}
   ): Promise<PaginatedResult<QaQuestion>> => {
+    const {
+      search,
+      lectureId,
+      sort = 'recommended',
+      filter = 'all',
+      page = 1,
+      limit = 6,
+    } = query;
     await pause();
-    const totalPages = Math.max(1, Math.ceil(QUESTIONS.length / limit));
+
+    const needle = search?.trim().toLowerCase();
+    const matches = QUESTIONS.filter(
+      (q) =>
+        (!needle ||
+          q.title.toLowerCase().includes(needle) ||
+          q.content.toLowerCase().includes(needle)) &&
+        (!lectureId || q.lecture?.id === lectureId) &&
+        (filter === 'all' ||
+          (filter === 'following' && q.isFollowing) ||
+          (filter === 'mine' && q.isMine) ||
+          (filter === 'no-replies' && q.replyCount === 0))
+    ).sort((a, b) => {
+      if (sort === 'newest') return time(b) - time(a);
+      if (sort === 'upvotes') return b.upvotes - a.upvotes || time(b) - time(a);
+      return 0; // "Recommended" keeps the order of the examples.
+    });
+
+    const totalPages = Math.max(1, Math.ceil(matches.length / limit));
     return {
-      data: QUESTIONS.slice((page - 1) * limit, page * limit).map(
-        (question) => ({ ...question, courseId })
-      ),
+      data: matches
+        .slice((page - 1) * limit, page * limit)
+        .map((question) => ({ ...question, courseId })),
       pagination: {
         page,
         limit,
-        total: QUESTIONS.length,
+        total: matches.length,
         totalPages,
         hasNext: page < totalPages,
         hasPrev: page > 1,
