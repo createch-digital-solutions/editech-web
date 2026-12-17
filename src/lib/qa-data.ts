@@ -11,17 +11,18 @@ import type { QaAuthor, QaQuestion } from '@/types/qa';
 const hoursAgo = (hours: number) =>
   new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
 
-const TUNDE: QaAuthor = { id: 'u-tunde', name: 'Tunde Bello', role: 'LEARNER' };
-const CHIOMA: QaAuthor = {
-  id: 'u-chioma',
-  name: 'Chioma Eze',
+const author = (id: string, name: string): QaAuthor => ({
+  id,
+  name,
   role: 'LEARNER',
-};
-const DAVID: QaAuthor = {
-  id: 'u-david',
-  name: 'David Okafor',
-  role: 'LEARNER',
-};
+});
+
+const TUNDE = author('u-tunde', 'Tunde Bello');
+const CHIOMA = author('u-chioma', 'Chioma Eze');
+const DAVID = author('u-david', 'David Okafor');
+const FATIMA = author('u-fatima', 'Fatima Adamu');
+const SAMUEL = author('u-samuel', 'Samuel Ige');
+const NGOZI = author('u-ngozi', 'Ngozi Adeyemi');
 
 export const QUESTIONS: QaQuestion[] = [
   {
@@ -63,5 +64,55 @@ export const QUESTIONS: QaQuestion[] = [
     upvotes: 12,
     replyCount: 9,
     instructorReplied: true,
+  },
+  {
+    id: 'q4',
+    courseId: 'sample-course',
+    title: 'Do I need a key on every list item even if the list never changes?',
+    content: 'React warns me about keys but my list is static.',
+    author: FATIMA,
+    lecture: { id: 'lec-15', number: 15 },
+    createdAt: hoursAgo(96),
+    upvotes: 6,
+    replyCount: 2,
+    instructorReplied: true,
+  },
+  {
+    id: 'q5',
+    courseId: 'sample-course',
+    title: 'Can a child component pass data back up to its parent?',
+    content:
+      'I want the form in the child to update a summary shown in the parent.',
+    author: SAMUEL,
+    lecture: { id: 'lec-13', number: 13 },
+    createdAt: hoursAgo(24 * 7),
+    upvotes: 2,
+    replyCount: 0,
+    instructorReplied: false,
+  },
+  {
+    id: 'q6',
+    courseId: 'sample-course',
+    title: 'The starter code for Section 3 does not run on Windows',
+    content:
+      'npm start fails with an error about the PORT variable. Has anyone fixed this?',
+    author: NGOZI,
+    lecture: { id: 'lec-14', number: 14 },
+    createdAt: hoursAgo(24 * 7),
+    upvotes: 5,
+    replyCount: 3,
+    instructorReplied: true,
+  },
+  {
+    id: 'q7',
+    courseId: 'sample-course',
+    title: 'The quiz says B, but I think C is also correct',
+    content: 'Question 4 of the Lists and Keys quiz. Is C not valid too?',
+    author: FATIMA,
+    lecture: { id: 'lec-15', number: 15 },
+    createdAt: hoursAgo(5),
+    upvotes: 1,
+    replyCount: 0,
+    instructorReplied: false,
   },
 ];

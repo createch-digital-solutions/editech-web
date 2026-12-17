@@ -12,20 +12,26 @@ const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
 
 export const qaApi = {
   /**
-   * A course's questions, as a page of results. Planned: GET /courses/:courseId/discussions.
+   * One page of a course's questions. Planned: GET /courses/:courseId/discussions?page=&limit=.
    * Until it exists, every course shows the same examples, marked as that course's.
    */
-  list: async (courseId: string): Promise<PaginatedResult<QaQuestion>> => {
+  list: async (
+    courseId: string,
+    { page = 1, limit = 6 }: { page?: number; limit?: number } = {}
+  ): Promise<PaginatedResult<QaQuestion>> => {
     await pause();
+    const totalPages = Math.max(1, Math.ceil(QUESTIONS.length / limit));
     return {
-      data: QUESTIONS.map((question) => ({ ...question, courseId })),
+      data: QUESTIONS.slice((page - 1) * limit, page * limit).map(
+        (question) => ({ ...question, courseId })
+      ),
       pagination: {
-        page: 1,
-        limit: QUESTIONS.length,
+        page,
+        limit,
         total: QUESTIONS.length,
-        totalPages: 1,
-        hasNext: false,
-        hasPrev: false,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1,
       },
     };
   },

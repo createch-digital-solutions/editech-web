@@ -38,7 +38,8 @@ describe('Course Q&A — all questions (SCRUM-81)', () => {
     ).toBeInTheDocument();
 
     expect(await screen.findByText(QUESTIONS[0].title)).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')).toHaveLength(QUESTIONS.length);
+    // The first page: six questions, out of the total in the heading.
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
     expect(
       screen.getByRole('heading', { name: /All questions in this course/ })
     ).toHaveTextContent(`(${QUESTIONS.length})`);
