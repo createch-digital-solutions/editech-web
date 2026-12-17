@@ -28,8 +28,8 @@ function QuestionsLoading() {
 
 /**
  * The course's Q&A tab, "All questions" screen (SCRUM-81): the questions in the order the API returns
- * them, and a button to ask a new one. Which question to open and where "Ask" leads are decided by the
- * page that shows this, so it works wherever the tab ends up.
+ * them, a page at a time with "See more", and a button to ask a new one. Which question to open and
+ * where "Ask" leads are decided by the page that shows this, so it works wherever the tab ends up.
  */
 export function CourseQuestions({
   courseId,
@@ -44,10 +44,13 @@ export function CourseQuestions({
   onAskQuestion: () => void;
 }) {
   const {
-    data: page,
+    data,
     isPending,
     isError,
     refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
   } = useCourseQuestions(courseId);
 
   if (isPending) return <QuestionsLoading />;
@@ -68,7 +71,12 @@ export function CourseQuestions({
       </div>
     );
   }
-  if (page.pagination.total === 0) {
+
+  // `data.pages` holds every page loaded so far; the total is the same on each.
+  const total = data.pages[0].pagination.total;
+  const questions = data.pages.flatMap((page) => page.data);
+
+  if (total === 0) {
     return (
       <NoQuestions instructorName={instructorName} onAsk={onAskQuestion} />
     );
@@ -78,13 +86,11 @@ export function CourseQuestions({
     <section aria-label="Course questions" className="w-full font-body">
       <h2 className="type-section-title text-[#1c0e04]">
         All questions in this course{' '}
-        <span className="type-body font-normal text-[#7a6655]">
-          ({page.pagination.total})
-        </span>
+        <span className="type-body font-normal text-[#7a6655]">({total})</span>
       </h2>
 
       <ul className="mt-2">
-        {page.data.map((question) => (
+        {questions.map((question) => (
           <QuestionRow
             key={question.id}
             question={question}
@@ -92,6 +98,17 @@ export function CourseQuestions({
           />
         ))}
       </ul>
+
+      {hasNextPage && (
+        <button
+          type="button"
+          onClick={() => fetchNextPage()}
+          disabled={isFetchingNextPage}
+          className="mt-6 h-12 w-full cursor-pointer rounded-lg border-2 border-[#1c0e04] bg-[#fffdf9] font-body text-[15px] font-bold text-[#1c0e04] transition-colors hover:bg-[#fdf6ec] disabled:cursor-default disabled:opacity-60"
+        >
+          {isFetchingNextPage ? 'Loading…' : 'See more'}
+        </button>
+      )}
 
       <div className="mt-10 flex flex-col items-center gap-3 text-center">
         <p className="type-body text-[#7a6655]">Still looking for an answer?</p>

@@ -45,6 +45,20 @@ describe('Course Q&A — all questions (SCRUM-81)', () => {
     ).toHaveTextContent(`(${QUESTIONS.length})`);
   });
 
+  it('loads the rest of the questions when See more is pressed', async () => {
+    renderList();
+    await screen.findByText(QUESTIONS[0].title);
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    expect(screen.queryByText(QUESTIONS[6].title)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'See more' }));
+    expect(await screen.findByText(QUESTIONS[6].title)).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(QUESTIONS.length);
+    expect(
+      screen.queryByRole('button', { name: 'See more' })
+    ).not.toBeInTheDocument();
+  });
+
   it('opens a question when its row is clicked', async () => {
     renderList();
     fireEvent.click(
