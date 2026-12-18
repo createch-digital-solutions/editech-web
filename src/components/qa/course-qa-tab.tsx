@@ -1,6 +1,7 @@
 'use client';
 
 import type { CourseDetail } from '@/lib/learner-data';
+import { QA_LECTURES } from '@/lib/qa-data';
 import { CourseQuestions } from './course-questions';
 
 /**
@@ -12,6 +13,8 @@ export function CourseQaTab({ course }: { course: CourseDetail }) {
     <CourseQuestions
       courseId={course.id}
       instructorName={course.instructor}
+      // Example lectures for now; once the API sends the course's own, they come from course.curriculum.
+      lectures={QA_LECTURES}
       onOpenQuestion={() => undefined}
       onAskQuestion={() => undefined}
     />
