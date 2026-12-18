@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { qaApi } from '@/lib/qa-api';
-import { QUESTIONS } from '@/lib/qa-data';
+import { QUESTIONS, resetQaData } from '@/lib/qa-data';
+
+afterEach(() => resetQaData());
 
 const ids = (page: Awaited<ReturnType<typeof qaApi.list>>) =>
   page.data.map((q) => q.id);
@@ -83,5 +85,59 @@ describe('Course Q&A — the questions door (SCRUM-81)', () => {
   it('counts only the matching questions in the total', async () => {
     const page = await qaApi.list('c', { search: 'props' });
     expect(page.pagination.total).toBe(page.data.length);
+  });
+});
+
+describe('Course Q&A — one question and what learners do on it (SCRUM-81)', () => {
+  it('opens a question with its replies, the instructor’s top answer first', async () => {
+    const question = await qaApi.get('q1');
+    expect(question.replies).toHaveLength(3);
+    expect(question.replies?.[0]).toMatchObject({
+      isTopAnswer: true,
+      author: { name: 'Kofi Mensah', role: 'INSTRUCTOR' },
+    });
+  });
+
+  it('opens a question that has no replies', async () => {
+    expect((await qaApi.get('q5')).replies).toEqual([]);
+  });
+
+  it('says so when the question does not exist', async () => {
+    await expect(qaApi.get('nope')).rejects.toThrow('Question not found');
+  });
+
+  it('adds a reply and counts it', async () => {
+    await qaApi.reply('q2', 'Pass the object when the child needs most of it.');
+    const question = await qaApi.get('q2');
+    expect(question.replies).toHaveLength(2);
+    expect(question.replyCount).toBe(2);
+    expect(question.replies?.[1]).toMatchObject({
+      content: 'Pass the object when the child needs most of it.',
+      author: { name: 'Ada Okoro' },
+    });
+  });
+
+  it('adds and takes back an upvote, on a question and on a reply', async () => {
+    await qaApi.upvote('q1');
+    expect(await qaApi.get('q1')).toMatchObject({
+      upvotes: 9,
+      hasUpvoted: true,
+    });
+    await qaApi.upvote('q1');
+    expect(await qaApi.get('q1')).toMatchObject({
+      upvotes: 8,
+      hasUpvoted: false,
+    });
+
+    await qaApi.upvote('q1', 'r2');
+    const reply = (await qaApi.get('q1')).replies?.find((r) => r.id === 'r2');
+    expect(reply).toMatchObject({ upvotes: 4, hasUpvoted: true });
+  });
+
+  it('follows and stops following a question', async () => {
+    await qaApi.follow('q2');
+    expect((await qaApi.get('q2')).isFollowing).toBe(true);
+    await qaApi.follow('q2');
+    expect((await qaApi.get('q2')).isFollowing).toBe(false);
   });
 });

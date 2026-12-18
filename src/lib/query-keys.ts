@@ -88,8 +88,8 @@ export const qaKeys = {
   _root: () => ['qa'] as const,
   list: (courseId: string, query: Omit<QaListQuery, 'page' | 'limit'> = {}) =>
     ['qa', 'course', courseId, 'list', query] as const,
+  detail: (questionId: string) => ['qa', 'question', questionId] as const,
 };
-
 // --- Convenience re-export ---------------------------------------------------
 
 export const queryKeys = {

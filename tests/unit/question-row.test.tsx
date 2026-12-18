@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { QuestionRow } from '@/components/qa/question-row';
+import { QuestionRow, questionPreview } from '@/components/qa/question-row';
 import { QUESTIONS } from '@/lib/qa-data';
 
 const [asked, notAnswered] = QUESTIONS;
@@ -44,5 +44,26 @@ describe('Course Q&A — question row (SCRUM-81)', () => {
       screen.getByRole('button', { name: /Why doesn't my child component/ })
     );
     expect(onOpen).toHaveBeenCalledWith('q1');
+  });
+});
+
+describe('Course Q&A — question preview', () => {
+  it('uses the first line of the details, without code formatting', () => {
+    expect(
+      questionPreview(
+        "I'm passing `count` into a `Counter`.\n\n```\ncode here\n```\n\nWhat am I missing?"
+      )
+    ).toBe("I'm passing count into a Counter.");
+  });
+
+  it('skips a code block that comes first', () => {
+    expect(questionPreview('```\nconst a = 1;\n```\nWhy is a not 2?')).toBe(
+      'Why is a not 2?'
+    );
+  });
+
+  it('shows plain details as they are', () => {
+    expect(questionPreview(asked.content)).toContain('Counter');
+    expect(questionPreview(asked.content)).not.toContain('`');
   });
 });

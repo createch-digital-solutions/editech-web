@@ -15,16 +15,32 @@ export interface QaLecture {
   number: number;
 }
 
+export interface QaReply {
+  id: string;
+  author: QaAuthor;
+  /** Plain text, with `inline code` and ``` code blocks ```. */
+  content: string;
+  createdAt: string;
+  upvotes: number;
+  /** The signed-in learner has upvoted it. */
+  hasUpvoted: boolean;
+  /** The reply marked as the best answer. */
+  isTopAnswer: boolean;
+}
+
 export interface QaQuestion {
   id: string;
   /** The course this question was asked in. */
   courseId: string;
   title: string;
+  /** Plain text, with `inline code` and ``` code blocks ```. */
   content: string;
   author: QaAuthor;
   lecture?: QaLecture;
   createdAt: string;
   upvotes: number;
+  /** The signed-in learner has upvoted it. */
+  hasUpvoted: boolean;
   replyCount: number;
   /** An instructor has replied: the green "Instructor replied" label. */
   instructorReplied: boolean;
@@ -32,6 +48,8 @@ export interface QaQuestion {
   isFollowing: boolean;
   /** The signed-in learner asked this question. */
   isMine: boolean;
+  /** The replies, the top answer first. Only there when one question is opened, not in the list. */
+  replies?: QaReply[];
 }
 
 /** "Sort by" on the questions list. */

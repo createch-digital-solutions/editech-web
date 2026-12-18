@@ -1,6 +1,12 @@
-import { QUESTIONS } from '@/lib/qa-data';
+import {
+  QUESTIONS,
+  addReply,
+  getQuestion,
+  toggleFollow,
+  toggleUpvote,
+} from '@/lib/qa-data';
 import type { PaginatedResult } from '@/types/api';
-import type { QaListQuery, QaQuestion } from '@/types/qa';
+import type { QaListQuery, QaQuestion, QaReply } from '@/types/qa';
 
 /**
  * Course Q&A calls (SCRUM-81). The backend has no Q&A endpoints yet, so these answer from the example
@@ -63,5 +69,36 @@ export const qaApi = {
         hasPrev: page > 1,
       },
     };
+  },
+
+  /**
+   * One question with its replies, the top answer first. Planned: the same discussions endpoint, which
+   * nests the replies. Throws when there is no such question, as the API's 404 would.
+   */
+  get: async (questionId: string): Promise<QaQuestion> => {
+    await pause();
+    const question = getQuestion(questionId);
+    if (!question) throw new Error('Question not found');
+    return question;
+  },
+
+  /** Adds a reply to a question. Planned: POST /discussions/:id/reply. */
+  reply: async (questionId: string, content: string): Promise<QaReply> => {
+    await pause();
+    const reply = addReply(questionId, content);
+    if (!reply) throw new Error('Question not found');
+    return reply;
+  },
+
+  /** Upvotes a question, or one of its replies, or takes the upvote back. No endpoint is planned yet. */
+  upvote: async (questionId: string, replyId?: string): Promise<void> => {
+    await pause();
+    toggleUpvote(questionId, replyId);
+  },
+
+  /** Follows a question for new replies, or stops following it. No endpoint is planned yet. */
+  follow: async (questionId: string): Promise<void> => {
+    await pause();
+    toggleFollow(questionId);
   },
 };

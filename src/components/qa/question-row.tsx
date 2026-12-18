@@ -6,6 +6,17 @@ import { timeAgo } from '@/lib/time-ago';
 import type { QaQuestion } from '@/types/qa';
 import { QaAvatar } from './qa-avatar';
 
+/** The first line of a question's details, without code formatting, for the one-line preview. */
+export function questionPreview(content: string) {
+  const text = content.replace(/```[\s\S]*?```/g, ' ').replace(/`/g, '');
+  return (
+    text
+      .split('\n')
+      .find((line) => line.trim())
+      ?.trim() ?? ''
+  );
+}
+
 /** "8 ↑" or "4 💬": a number with its icon. Zero is shown fainter. */
 function Count({
   icon: Icon,
@@ -74,7 +85,7 @@ export function QuestionRow({
             {title}
           </span>
           <span className="type-body mt-1 block truncate text-[#3d2b1f]">
-            {content}
+            {questionPreview(content)}
           </span>
           <span className="type-small mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[#7a6655]">
             <span className="font-semibold text-brand">{author.name}</span>
