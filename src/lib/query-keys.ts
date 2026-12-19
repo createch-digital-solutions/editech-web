@@ -86,6 +86,15 @@ export const quizKeys = {
   attempts: (quizId: string) => ['quiz', quizId, 'attempts'] as const,
 };
 
+// --- Subscriptions -----------------------------------------------------------
+
+export const subscriptionKeys = {
+  _root: () => ['subscription'] as const,
+  plans: () => ['subscription', 'plans'] as const,
+  mine: () => ['subscription', 'me'] as const,
+  verify: (reference: string) => ['subscription', 'verify', reference] as const,
+};
+
 // --- Convenience re-export ---------------------------------------------------
 
 export const queryKeys = {
@@ -95,4 +104,5 @@ export const queryKeys = {
   users: userKeys,
   instructor: instructorKeys,
   quiz: quizKeys,
+  subscription: subscriptionKeys,
 };
