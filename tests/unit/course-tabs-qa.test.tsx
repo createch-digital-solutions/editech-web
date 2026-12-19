@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CourseTabs } from '@/app/(public)/courses/[slug]/course-tabs';
 import { QUESTIONS } from '@/lib/qa-data';
@@ -58,5 +58,32 @@ describe('Course page — Q&A tab (SCRUM-81)', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Q&A' }));
     expect(await screen.findByText(QUESTIONS[0].title)).toBeInTheDocument();
+  });
+
+  it('opens a question and comes back to the list with the search kept', async () => {
+    renderTabs(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Q&A' }));
+    await screen.findByText(QUESTIONS[1].title);
+
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'object' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Is it okay to pass a whole object/ })
+    );
+    expect(
+      await screen.findByRole('heading', { name: QUESTIONS[1].title })
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Back to all questions/ })
+    );
+    expect(screen.getByRole('searchbox')).toBeVisible();
+    expect(screen.getByRole('searchbox')).toHaveValue('object');
   });
 });
