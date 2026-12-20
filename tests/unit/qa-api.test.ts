@@ -141,3 +141,43 @@ describe('Course Q&A — one question and what learners do on it (SCRUM-81)', ()
     expect((await qaApi.get('q2')).isFollowing).toBe(false);
   });
 });
+
+describe('Course Q&A — asking a question (SCRUM-81)', () => {
+  it('puts the new question at the top of the list, as yours', async () => {
+    const asked = await qaApi.ask('course-1', {
+      title: 'How do hooks work?',
+      content: 'I am new to them.',
+      lectureId: 'lec-12',
+    });
+    expect(asked).toMatchObject({
+      title: 'How do hooks work?',
+      isMine: true,
+      replyCount: 0,
+      lecture: { number: 12 },
+    });
+
+    const page = await qaApi.list('course-1');
+    expect(page.data[0].id).toBe(asked.id);
+    expect(page.pagination.total).toBe(QUESTIONS.length);
+  });
+
+  it('asks a question that is not about a lecture', async () => {
+    const asked = await qaApi.ask('course-1', {
+      title: 'Is there a certificate?',
+      content: '',
+    });
+    expect(asked.lecture).toBeUndefined();
+  });
+
+  it('finds the questions that share the most words with a draft title', async () => {
+    const found = await qaApi.similar(
+      'course-1',
+      'When should state live in the child instead of the parent?'
+    );
+    expect(found.map((q) => q.id)).toEqual(['q5', 'q1', 'q3']);
+  });
+
+  it('finds nothing for a title with no useful words', async () => {
+    expect(await qaApi.similar('course-1', 'Hi')).toEqual([]);
+  });
+});

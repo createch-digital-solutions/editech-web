@@ -1,5 +1,10 @@
-import type { QaAuthor, QaLecture, QaQuestion, QaReply } from '@/types/qa';
-
+import type {
+  NewQuestionInput,
+  QaAuthor,
+  QaLecture,
+  QaQuestion,
+  QaReply,
+} from '@/types/qa';
 /**
  * Example questions for the course Q&A (SCRUM-81), which isn't connected to the API yet because the
  * backend has no Q&A endpoints. Names and posts are examples. Each question follows the shape in
@@ -278,4 +283,72 @@ export function toggleUpvote(questionId: string, replyId?: string) {
 export function toggleFollow(questionId: string) {
   const question = find(questionId);
   if (question) question.isFollowing = !question.isFollowing;
+}
+
+let newQuestions = 0;
+
+/** Adds a question to the top of the list, as the signed-in learner unless told otherwise. */
+export function addQuestion(
+  courseId: string,
+  input: NewQuestionInput,
+  questionAuthor: QaAuthor = ME
+): QaQuestion {
+  const question: QaQuestion = {
+    id: `q-new-${++newQuestions}`,
+    courseId,
+    title: input.title,
+    content: input.content,
+    author: questionAuthor,
+    lecture: QA_LECTURES.find((l) => l.id === input.lectureId),
+    createdAt: new Date().toISOString(),
+    upvotes: 0,
+    hasUpvoted: false,
+    replyCount: 0,
+    instructorReplied: false,
+    isFollowing: false,
+    isMine: questionAuthor.id === ME.id,
+  };
+  QUESTIONS.unshift(question);
+  return question;
+}
+
+/** Everyday words that say nothing about what a question is about. */
+const COMMON_WORDS = new Set([
+  'about',
+  'does',
+  'from',
+  'have',
+  'into',
+  'should',
+  'that',
+  'their',
+  'there',
+  'this',
+  'what',
+  'when',
+  'where',
+  'which',
+  'with',
+  'would',
+  'your',
+]);
+
+/**
+ * Up to three questions whose titles share the most words with a draft title, for "Similar questions"
+ * on the ask form. The API will do this search for real.
+ */
+export function findSimilar(title: string, limit = 3): QaQuestion[] {
+  const words = [
+    ...new Set(title.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []),
+  ].filter((word) => !COMMON_WORDS.has(word));
+  if (words.length === 0) return [];
+
+  return QUESTIONS.map((question) => ({
+    question,
+    score: words.filter((w) => question.title.toLowerCase().includes(w)).length,
+  }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map(({ question }) => question);
 }

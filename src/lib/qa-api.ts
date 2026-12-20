@@ -1,12 +1,19 @@
 import {
   QUESTIONS,
+  addQuestion,
   addReply,
+  findSimilar,
   getQuestion,
   toggleFollow,
   toggleUpvote,
 } from '@/lib/qa-data';
 import type { PaginatedResult } from '@/types/api';
-import type { QaListQuery, QaQuestion, QaReply } from '@/types/qa';
+import type {
+  NewQuestionInput,
+  QaListQuery,
+  QaQuestion,
+  QaReply,
+} from '@/types/qa';
 
 /**
  * Course Q&A calls (SCRUM-81). The backend has no Q&A endpoints yet, so these answer from the example
@@ -100,5 +107,20 @@ export const qaApi = {
   follow: async (questionId: string): Promise<void> => {
     await pause();
     toggleFollow(questionId);
+  },
+
+  /** Asks a new question in a course. Planned: POST /courses/:courseId/discussions. */
+  ask: async (
+    courseId: string,
+    input: NewQuestionInput
+  ): Promise<QaQuestion> => {
+    await pause();
+    return addQuestion(courseId, input);
+  },
+
+  /** Questions that look like a draft title, for "Similar questions". No endpoint is planned yet. */
+  similar: async (courseId: string, title: string): Promise<QaQuestion[]> => {
+    await pause();
+    return findSimilar(title).map((question) => ({ ...question, courseId }));
   },
 };

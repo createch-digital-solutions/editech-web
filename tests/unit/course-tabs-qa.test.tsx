@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CourseTabs } from '@/app/(public)/courses/[slug]/course-tabs';
-import { QUESTIONS } from '@/lib/qa-data';
+import { QUESTIONS, resetQaData } from '@/lib/qa-data';
 import type { CourseDetail } from '@/lib/learner-data';
 
 const course: CourseDetail = {
@@ -45,6 +45,8 @@ const renderTabs = (enrolled: boolean) =>
     </QueryClientProvider>
   );
 
+afterEach(() => resetQaData());
+
 describe('Course page — Q&A tab (SCRUM-81)', () => {
   it('is not shown to someone who is not enrolled', () => {
     renderTabs(false);
@@ -85,5 +87,30 @@ describe('Course page — Q&A tab (SCRUM-81)', () => {
     );
     expect(screen.getByRole('searchbox')).toBeVisible();
     expect(screen.getByRole('searchbox')).toHaveValue('object');
+  });
+
+  it('asks a new question, publishes it and opens it', async () => {
+    renderTabs(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Q&A' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ask a new question' })
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Ask a new question' })
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Title or summary'), {
+      target: { value: 'How do I lift state up?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'How do I lift state up?' },
+        { timeout: 3000 }
+      )
+    ).toBeInTheDocument();
+    expect(await screen.findByText('0 replies')).toBeInTheDocument();
   });
 });

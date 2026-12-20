@@ -41,13 +41,13 @@ export function QuestionSearch({
   );
 }
 
-interface Option {
+export interface Option {
   value: string;
   label: string;
 }
 
 /** A named dropdown in the Q&A design's style: dark border, white box, bold text, chevron on the right. */
-function QaSelect({
+export function QaSelect({
   id,
   label,
   value,

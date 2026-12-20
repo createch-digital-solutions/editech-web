@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-query';
 import { qaApi } from '@/lib/qa-api';
 import { queryKeys } from '@/lib/query-keys';
-import type { QaListQuery } from '@/types/qa';
+import type { NewQuestionInput, QaListQuery } from '@/types/qa';
 
 /** Questions loaded at a time: the first page, then each "See more". */
 const PAGE_SIZE = 6;
@@ -68,4 +68,24 @@ export function useQuestionActions(questionId: string) {
   });
 
   return { reply, upvote, follow };
+}
+
+/** Asking a new question. Afterwards the list refreshes, so the new question is in it. */
+export function useAskQuestion(courseId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NewQuestionInput) => qaApi.ask(courseId, input),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.qa._root() }),
+  });
+}
+
+/** Questions that look like the title being typed, for "Similar questions" on the ask form. */
+export function useSimilarQuestions(courseId: string, title: string) {
+  return useQuery({
+    queryKey: queryKeys.qa.similar(courseId, title),
+    queryFn: () => qaApi.similar(courseId, title),
+    enabled: title.trim().length >= 8,
+    staleTime: 30 * 1000,
+  });
 }

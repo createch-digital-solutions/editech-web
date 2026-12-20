@@ -68,3 +68,12 @@ export interface QaListQuery {
   page?: number;
   limit?: number;
 }
+
+/** What a learner fills in to ask a new question. */
+export interface NewQuestionInput {
+  title: string;
+  /** Plain text, with `inline code` and ``` code blocks ```. May be empty. */
+  content: string;
+  /** The lecture it is about; missing when it is about something else. */
+  lectureId?: string;
+}
