@@ -50,6 +50,10 @@ export interface QaQuestion {
   isMine: boolean;
   /** The replies, the top answer first. Only there when one question is opened, not in the list. */
   replies?: QaReply[];
+  /** Instructor inbox: the instructor has not answered it yet. Missing means no. */
+  isUnread?: boolean;
+  /** Instructor inbox: pinned to the top of the list. Missing means no. */
+  isPinned?: boolean;
 }
 
 /** "Sort by" on the questions list. */
@@ -76,4 +80,24 @@ export interface NewQuestionInput {
   content: string;
   /** The lecture it is about; missing when it is about something else. */
   lectureId?: string;
+}
+
+/** The chips above the instructor inbox's list. */
+export type QaInboxFilter = 'unread' | 'no-answer' | 'no-top-answer';
+
+/** "Sort by" in the instructor inbox. */
+export type QaInboxSort = 'newest' | 'oldest';
+
+/** A course in the instructor inbox's tabs. */
+export interface QaInboxCourse {
+  id: string;
+  title: string;
+}
+
+/** What the instructor inbox shows: the questions for a chip, and the numbers in its banner and chips. */
+export interface QaInbox {
+  questions: QaQuestion[];
+  counts: { unread: number; noAnswer: number; noTopAnswer: number };
+  /** How many days the oldest question without an instructor reply has waited. */
+  oldestWaitingDays: number;
 }

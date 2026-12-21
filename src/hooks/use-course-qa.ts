@@ -9,7 +9,12 @@ import {
 } from '@tanstack/react-query';
 import { qaApi } from '@/lib/qa-api';
 import { queryKeys } from '@/lib/query-keys';
-import type { NewQuestionInput, QaListQuery } from '@/types/qa';
+import type {
+  NewQuestionInput,
+  QaInboxFilter,
+  QaInboxSort,
+  QaListQuery,
+} from '@/types/qa';
 
 /** Questions loaded at a time: the first page, then each "See more". */
 const PAGE_SIZE = 6;
@@ -88,4 +93,43 @@ export function useSimilarQuestions(courseId: string, title: string) {
     enabled: title.trim().length >= 8,
     staleTime: 30 * 1000,
   });
+}
+
+/** The instructor inbox for one course (or 'all'), for a chip and a sort. */
+export function useInstructorInbox(
+  courseId: string,
+  filter: QaInboxFilter,
+  sort: QaInboxSort
+) {
+  return useQuery({
+    queryKey: queryKeys.qa.inbox(courseId, filter, sort),
+    queryFn: () => qaApi.inbox(courseId, { filter, sort }),
+    staleTime: 30 * 1000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * What an instructor does on a question in the inbox: answer it, mark a reply as the top answer, pin it.
+ * Each refreshes the inbox, the question and the learners' list afterwards.
+ */
+export function useInboxActions(questionId: string) {
+  const queryClient = useQueryClient();
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.qa._root() });
+
+  const answer = useMutation({
+    mutationFn: (content: string) => qaApi.answer(questionId, content),
+    onSettled: refresh,
+  });
+  const markTop = useMutation({
+    mutationFn: (replyId: string) => qaApi.markTopAnswer(questionId, replyId),
+    onSettled: refresh,
+  });
+  const pin = useMutation({
+    mutationFn: () => qaApi.pin(questionId),
+    onSettled: refresh,
+  });
+
+  return { answer, markTop, pin };
 }

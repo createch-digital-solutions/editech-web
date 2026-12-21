@@ -1,6 +1,10 @@
 import type {
   NewQuestionInput,
   QaAuthor,
+  QaInbox,
+  QaInboxCourse,
+  QaInboxFilter,
+  QaInboxSort,
   QaLecture,
   QaQuestion,
   QaReply,
@@ -29,7 +33,7 @@ const FATIMA = author('u-fatima', 'Fatima Adamu');
 const SAMUEL = author('u-samuel', 'Samuel Ige');
 const NGOZI = author('u-ngozi', 'Ngozi Adeyemi');
 const AMINA = author('u-amina', 'Amina Bello');
-const KOFI = author('u-kofi', 'Kofi Mensah', 'INSTRUCTOR');
+export const KOFI = author('u-kofi', 'Kofi Mensah', 'INSTRUCTOR');
 /** The signed-in learner in these examples. */
 export const ME = author('u-me', 'Ada Okoro');
 
@@ -72,6 +76,7 @@ export const QUESTIONS: QaQuestion[] = [
     instructorReplied: false,
     isFollowing: false,
     isMine: false,
+    isUnread: true,
   },
   {
     id: 'q3',
@@ -150,6 +155,7 @@ export const QUESTIONS: QaQuestion[] = [
     instructorReplied: false,
     isFollowing: false,
     isMine: false,
+    isUnread: true,
   },
   {
     id: 'q8',
@@ -265,7 +271,10 @@ export function addReply(
   };
   REPLIES[questionId] = [...(REPLIES[questionId] ?? []), reply];
   question.replyCount += 1;
-  if (replyAuthor.role === 'INSTRUCTOR') question.instructorReplied = true;
+  if (replyAuthor.role === 'INSTRUCTOR') {
+    question.instructorReplied = true;
+    question.isUnread = false;
+  }
   return reply;
 }
 
@@ -351,4 +360,59 @@ export function findSimilar(title: string, limit = 3): QaQuestion[] {
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map(({ question }) => question);
+}
+
+/** The instructor's courses in the inbox tabs. Examples until the API lists the instructor's own. */
+export const INBOX_COURSES: QaInboxCourse[] = [
+  { id: 'course-react', title: 'React for Beginners' },
+  { id: 'course-node', title: 'Node.js Bootcamp' },
+];
+
+const hasTopAnswer = (questionId: string) =>
+  REPLIES[questionId]?.some((r) => r.isTopAnswer) ?? false;
+
+/**
+ * The instructor inbox: the questions for a chip (pinned ones first, then newest or oldest), and the
+ * numbers shown in the banner and on the chips.
+ */
+export function getInbox(filter: QaInboxFilter, sort: QaInboxSort): QaInbox {
+  const unanswered = QUESTIONS.filter((q) => !q.instructorReplied);
+  const oldest = Math.min(...unanswered.map((q) => Date.parse(q.createdAt)));
+
+  const matches = QUESTIONS.filter((q) =>
+    filter === 'unread'
+      ? q.isUnread
+      : filter === 'no-answer'
+        ? !q.instructorReplied
+        : !hasTopAnswer(q.id)
+  ).sort((a, b) => {
+    const byPin = Number(!!b.isPinned) - Number(!!a.isPinned);
+    const byTime = Date.parse(b.createdAt) - Date.parse(a.createdAt);
+    return byPin || (sort === 'newest' ? byTime : -byTime);
+  });
+
+  return {
+    questions: matches.map((q) => ({ ...q })),
+    counts: {
+      unread: QUESTIONS.filter((q) => q.isUnread).length,
+      noAnswer: unanswered.length,
+      noTopAnswer: QUESTIONS.filter((q) => !hasTopAnswer(q.id)).length,
+    },
+    oldestWaitingDays: unanswered.length
+      ? Math.floor((Date.now() - oldest) / (24 * 60 * 60 * 1000))
+      : 0,
+  };
+}
+
+/** Marks one reply as the question's top answer; any other reply stops being it. */
+export function markTopAnswer(questionId: string, replyId: string) {
+  const replies = REPLIES[questionId];
+  if (!replies?.some((r) => r.id === replyId)) return;
+  for (const reply of replies) reply.isTopAnswer = reply.id === replyId;
+}
+
+/** Pins a question to the top of the instructor inbox, or unpins it. */
+export function togglePin(questionId: string) {
+  const question = find(questionId);
+  if (question) question.isPinned = !question.isPinned;
 }

@@ -2,14 +2,21 @@ import {
   QUESTIONS,
   addQuestion,
   addReply,
+  KOFI,
   findSimilar,
+  getInbox,
   getQuestion,
+  markTopAnswer,
   toggleFollow,
+  togglePin,
   toggleUpvote,
 } from '@/lib/qa-data';
 import type { PaginatedResult } from '@/types/api';
 import type {
   NewQuestionInput,
+  QaInbox,
+  QaInboxFilter,
+  QaInboxSort,
   QaListQuery,
   QaQuestion,
   QaReply,
@@ -122,5 +129,48 @@ export const qaApi = {
   similar: async (courseId: string, title: string): Promise<QaQuestion[]> => {
     await pause();
     return findSimilar(title).map((question) => ({ ...question, courseId }));
+  },
+
+  /**
+   * The instructor inbox for one course (or 'all'): the questions for a chip, with the counts for the
+   * banner and chips. Planned: an instructor endpoint over the discussions of the instructor's courses.
+   * The examples are the same for every course.
+   */
+  inbox: async (
+    courseId: string,
+    {
+      filter = 'unread',
+      sort = 'newest',
+    }: { filter?: QaInboxFilter; sort?: QaInboxSort } = {}
+  ): Promise<QaInbox> => {
+    await pause();
+    const inbox = getInbox(filter, sort);
+    return {
+      ...inbox,
+      questions: inbox.questions.map((question) => ({
+        ...question,
+        courseId: courseId === 'all' ? question.courseId : courseId,
+      })),
+    };
+  },
+
+  /** Answers a question as its instructor. Planned: POST /discussions/:id/reply. */
+  answer: async (questionId: string, content: string): Promise<QaReply> => {
+    await pause();
+    const reply = addReply(questionId, content, KOFI);
+    if (!reply) throw new Error('Question not found');
+    return reply;
+  },
+
+  /** Marks a reply as the top answer. Planned: PATCH /discussions/:id/answer. */
+  markTopAnswer: async (questionId: string, replyId: string): Promise<void> => {
+    await pause();
+    markTopAnswer(questionId, replyId);
+  },
+
+  /** Pins a question to the top of the inbox, or unpins it. No endpoint is planned yet. */
+  pin: async (questionId: string): Promise<void> => {
+    await pause();
+    togglePin(questionId);
   },
 };

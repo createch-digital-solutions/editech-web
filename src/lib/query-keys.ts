@@ -19,7 +19,7 @@
  */
 
 // --- Auth --------------------------------------------------------------------
-import type { QaListQuery } from '@/types/qa';
+import type { QaInboxFilter, QaInboxSort, QaListQuery } from '@/types/qa';
 
 export const authKeys = {
   _root: () => ['auth'] as const,
@@ -91,7 +91,10 @@ export const qaKeys = {
   detail: (questionId: string) => ['qa', 'question', questionId] as const,
   similar: (courseId: string, title: string) =>
     ['qa', 'course', courseId, 'similar', title] as const,
+  inbox: (courseId: string, filter: QaInboxFilter, sort: QaInboxSort) =>
+    ['qa', 'instructor', 'inbox', courseId, filter, sort] as const,
 };
+
 // --- Convenience re-export ---------------------------------------------------
 
 export const queryKeys = {

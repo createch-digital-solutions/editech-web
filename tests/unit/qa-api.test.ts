@@ -181,3 +181,58 @@ describe('Course Q&A — asking a question (SCRUM-81)', () => {
     expect(await qaApi.similar('course-1', 'Hi')).toEqual([]);
   });
 });
+
+describe('Course Q&A — the instructor inbox (SCRUM-81)', () => {
+  it('lists the unread questions newest first, with the numbers for the banner and chips', async () => {
+    const inbox = await qaApi.inbox('all');
+    expect(inbox.questions.map((q) => q.id)).toEqual(['q7', 'q2']);
+    expect(inbox.counts).toEqual({ unread: 2, noAnswer: 4, noTopAnswer: 7 });
+    expect(inbox.oldestWaitingDays).toBe(7);
+  });
+
+  it('lists the questions without an answer, newest or oldest first', async () => {
+    const newest = await qaApi.inbox('all', { filter: 'no-answer' });
+    expect(newest.questions.map((q) => q.id)).toEqual(['q7', 'q2', 'q8', 'q5']);
+    const oldest = await qaApi.inbox('all', {
+      filter: 'no-answer',
+      sort: 'oldest',
+    });
+    expect(oldest.questions[0].id).toBe('q5');
+  });
+
+  it('marks the questions with the course being looked at', async () => {
+    const inbox = await qaApi.inbox('course-react');
+    expect(inbox.questions.every((q) => q.courseId === 'course-react')).toBe(
+      true
+    );
+  });
+
+  it('answers as the instructor, which clears unread and counts as an instructor reply', async () => {
+    await qaApi.answer('q2', 'Passing the whole object is fine.');
+    const question = await qaApi.get('q2');
+    expect(question.instructorReplied).toBe(true);
+    expect(question.replies?.at(-1)).toMatchObject({
+      content: 'Passing the whole object is fine.',
+      author: { name: 'Kofi Mensah', role: 'INSTRUCTOR' },
+    });
+    const inbox = await qaApi.inbox('all');
+    expect(inbox.questions.map((q) => q.id)).toEqual(['q7']);
+  });
+
+  it('marks one reply as the top answer, and only one', async () => {
+    await qaApi.markTopAnswer('q1', 'r2');
+    const replies = (await qaApi.get('q1')).replies ?? [];
+    expect(replies.filter((r) => r.isTopAnswer).map((r) => r.id)).toEqual([
+      'r2',
+    ]);
+  });
+
+  it('pins a question to the top, and unpins it', async () => {
+    await qaApi.pin('q5');
+    const pinned = await qaApi.inbox('all', { filter: 'no-answer' });
+    expect(pinned.questions[0].id).toBe('q5');
+    await qaApi.pin('q5');
+    const unpinned = await qaApi.inbox('all', { filter: 'no-answer' });
+    expect(unpinned.questions[0].id).toBe('q7');
+  });
+});
