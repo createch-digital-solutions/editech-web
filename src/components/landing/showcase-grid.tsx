@@ -37,7 +37,7 @@ export function ShowcaseGrid() {
               alt={item.alt}
               width={350}
               height={200}
-              unoptimized
+              sizes="(min-width: 640px) 350px, 78vw"
               className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-105 sm:aspect-[7/4]"
             />
             {/* Warm dark panel over the left 61% only — its hard right edge is part of the design. Phones: full width. */}
