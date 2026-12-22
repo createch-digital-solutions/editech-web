@@ -12,6 +12,8 @@ const isPublicRoute = createRouteMatcher([
   '/sso-callback(.*)',
   '/unauthorized(.*)',
   '/courses(.*)',
+  // Certificate checks: the QR code on every certificate opens /verify/{id}.
+  '/verify(.*)',
   '/pricing(.*)',
   // Local-development API forwarding (next.config.ts); the API does its own auth.
   '/backend(.*)',

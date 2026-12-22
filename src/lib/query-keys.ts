@@ -104,6 +104,15 @@ export const gamificationKeys = {
   history: () => ['gamification', 'xp-history'] as const,
 };
 
+// --- Certificates ------------------------------------------------------------
+
+export const certificateKeys = {
+  _root: () => ['certificates'] as const,
+  mine: () => ['certificates', 'me'] as const,
+  detail: (id: string) => ['certificates', 'detail', id] as const,
+  verify: (uid: string) => ['certificates', 'verify', uid] as const,
+};
+
 // --- Convenience re-export ---------------------------------------------------
 
 export const queryKeys = {
@@ -115,4 +124,5 @@ export const queryKeys = {
   quiz: quizKeys,
   subscription: subscriptionKeys,
   gamification: gamificationKeys,
+  certificates: certificateKeys,
 };

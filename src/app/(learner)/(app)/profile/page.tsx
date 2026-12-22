@@ -10,6 +10,7 @@ import { EnrolmentCard, EnrolmentCardSkeletons } from '@/components/learner/enro
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { useMyEnrolments } from '@/hooks/use-my-enrolments';
 import { badgeLook, shortDate, useGamificationSummary, useLearnerBadges } from '@/hooks/use-gamification';
+import { useMyCertificates } from '@/hooks/use-certificates';
 import { bestStreakOf } from '@/types/user';
 
 /** The profile shows the latest few earned badges; the rest are on Achievements. */
@@ -32,10 +33,11 @@ export default function ProfilePage() {
   const streak = summary?.streakDays ?? dbUser?.learnerProfile?.streakDays ?? 0;
   const best = summary?.longestStreak ?? bestStreakOf(dbUser);
   const recent = badges?.earned.slice(0, RECENT_BADGES) ?? [];
-  // Certificates and rank have no endpoint yet; rank shows a dash.
+  const { data: certificates } = useMyCertificates();
+  // Rank has no endpoint yet, so it shows a dash.
   const stats = [
     { label: 'Courses Enrolled', value: enrolments ? String(enrolments.length) : '—', icon: BookOpen, tint: 'bg-[#fbebe2] text-brand' },
-    { label: 'Certificates', value: '0', icon: Award, tint: 'bg-[#fbf3e0] text-[#d4920a]' },
+    { label: 'Certificates', value: certificates ? String(certificates.length) : '—', icon: Award, tint: 'bg-[#fbf3e0] text-[#d4920a]' },
     { label: 'Day Streak', value: String(streak), icon: Flame, tint: 'bg-[#fbebe2] text-brand' },
     { label: 'Global Rank', value: '—', icon: Trophy, tint: 'bg-[#ecedf3] text-[#1b2b6b]' },
   ];
