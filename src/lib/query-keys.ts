@@ -95,6 +95,15 @@ export const subscriptionKeys = {
   verify: (reference: string) => ['subscription', 'verify', reference] as const,
 };
 
+// --- Gamification ------------------------------------------------------------
+
+export const gamificationKeys = {
+  _root: () => ['gamification'] as const,
+  summary: () => ['gamification', 'summary'] as const,
+  badges: () => ['gamification', 'badges'] as const,
+  history: () => ['gamification', 'xp-history'] as const,
+};
+
 // --- Convenience re-export ---------------------------------------------------
 
 export const queryKeys = {
@@ -105,4 +114,5 @@ export const queryKeys = {
   instructor: instructorKeys,
   quiz: quizKeys,
   subscription: subscriptionKeys,
+  gamification: gamificationKeys,
 };

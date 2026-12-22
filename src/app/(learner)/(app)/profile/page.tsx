@@ -9,24 +9,29 @@ import { LearnerAvatar } from '@/components/learner/app-header';
 import { EnrolmentCard, EnrolmentCardSkeletons } from '@/components/learner/enrolment-card';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
 import { useMyEnrolments } from '@/hooks/use-my-enrolments';
+import { badgeLook, shortDate, useGamificationSummary, useLearnerBadges } from '@/hooks/use-gamification';
 import { bestStreakOf } from '@/types/user';
 
+/** The profile shows the latest few earned badges; the rest are on Achievements. */
+const RECENT_BADGES = 6;
 
 /**
- * /profile — who the learner is (Clerk and GET /auth/me), their XP and streak, their courses
- * (GET /learner/enrolments) and badges.
- * TODO: List earned badges once the gamification module has endpoints.
+ * /profile — who the learner is (Clerk and GET /auth/me), their XP and streak (GET /gamification/summary,
+ * falling back to the profile), their courses (GET /learner/enrolments) and latest badges (GET /gamification/badges).
  */
 export default function ProfilePage() {
   const { user } = useUser();
   const { user: dbUser } = useCurrentUser();
   const { data: enrolments, isLoading: coursesLoading } = useMyEnrolments();
+  const { data: summary } = useGamificationSummary();
+  const { data: badges, isLoading: badgesLoading } = useLearnerBadges();
   const name = user?.fullName || [dbUser?.firstName, dbUser?.lastName].filter(Boolean).join(' ') || 'Your profile';
   const created = user?.createdAt ?? (dbUser?.createdAt ? new Date(dbUser.createdAt) : null);
   const joined = created?.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-  const xp = dbUser?.learnerProfile?.xpTotal ?? 0;
-  const streak = dbUser?.learnerProfile?.streakDays ?? 0;
-  const best = bestStreakOf(dbUser);
+  const xp = summary?.totalXp ?? dbUser?.learnerProfile?.xpTotal ?? 0;
+  const streak = summary?.streakDays ?? dbUser?.learnerProfile?.streakDays ?? 0;
+  const best = summary?.longestStreak ?? bestStreakOf(dbUser);
+  const recent = badges?.earned.slice(0, RECENT_BADGES) ?? [];
   // Certificates and rank have no endpoint yet; rank shows a dash.
   const stats = [
     { label: 'Courses Enrolled', value: enrolments ? String(enrolments.length) : '—', icon: BookOpen, tint: 'bg-[#fbebe2] text-brand' },
@@ -127,10 +132,33 @@ export default function ProfilePage() {
               Recent Badges
             </h2>
             <div className="mt-3 rounded-2xl border-2 border-[#efe2d0] bg-[#fffdf9] p-5 sm:mt-[27px] sm:p-[30px]">
-              <div className="flex items-center gap-4 text-left">
-                <Medal className="h-7 w-7 shrink-0 text-[#d4920a] sm:h-9 sm:w-9" strokeWidth={1.6} aria-hidden="true" />
-                <p className="text-[14px] text-[#7a6655] sm:text-[17px]">No badges yet. Keep learning to earn your first one.</p>
-              </div>
+              {badgesLoading ? (
+                <div className="flex gap-3 sm:gap-[19px]" aria-label="Loading badges">
+                  {Array.from({ length: 3 }, (_, i) => (
+                    <span key={i} className="h-14 w-14 animate-pulse rounded-full bg-[#f3e9dc] sm:h-[73px] sm:w-[73px]" />
+                  ))}
+                </div>
+              ) : recent.length > 0 ? (
+                <ul className="grid w-fit grid-cols-3 gap-3 sm:gap-x-[19px] sm:gap-y-[20px]">
+                  {recent.map((b) => (
+                    <li
+                      key={b.id}
+                      title={`${b.name}: ${b.description}`}
+                      className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#efd9bd] bg-[#fdf6ec] text-[26px] sm:h-[73px] sm:w-[73px] sm:text-[34px]"
+                    >
+                      <span aria-hidden="true">{badgeLook(b.triggerType).emoji}</span>
+                      <span className="sr-only">
+                        {b.name}: {b.description} Earned {shortDate(b.earnedAt)}.
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="flex items-center gap-4 text-left">
+                  <Medal className="h-7 w-7 shrink-0 text-[#d4920a] sm:h-9 sm:w-9" strokeWidth={1.6} aria-hidden="true" />
+                  <p className="text-[14px] text-[#7a6655] sm:text-[17px]">No badges yet. Keep learning to earn your first one.</p>
+                </div>
+              )}
               <Link
                 href="/dashboard/achievements"
                 className="mt-4 flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand-gradient text-[15px] font-semibold sm:mt-[22px] sm:max-w-[286px] sm:text-[17px] text-white shadow-lg shadow-brand/30 transition-opacity hover:opacity-90"
