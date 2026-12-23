@@ -94,7 +94,8 @@ describe('Certificate page', () => {
   });
 
   it('downloads the PDF from the API with the learner signed in', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob(['%PDF-1.4'], { type: 'application/pdf' }), { status: 200 }));
+    // A plain string body: on Node 22 (CI) a jsdom Blob can't be used as a Response body.
+    const fetchMock = vi.fn().mockResolvedValue(new Response('%PDF-1.4', { status: 200, headers: { 'Content-Type': 'application/pdf' } }));
     vi.stubGlobal('fetch', fetchMock);
     window.Clerk = { session: { getToken: vi.fn().mockResolvedValue('jwt-1') } } as unknown as typeof window.Clerk;
     URL.createObjectURL = vi.fn(() => 'blob:pdf');
