@@ -54,7 +54,7 @@ export default function AdminOverviewPage() {
 
   const actions = [
     { label: 'Course Reviews', count: num(s?.pendingCourseReviews), color: 'text-[#d4920a]', href: '/admin/courses' },
-    { label: 'Payout Requests', count: num(s?.pendingPayouts), color: 'text-[#0d5c3a]' },
+    { label: 'Payout Requests', count: num(s?.pendingPayouts), color: 'text-[#0d5c3a]', href: '/admin/payouts' },
     { label: 'Instructor Verif.', count: num(s?.pendingInstructors), color: 'text-[#1e2a78]', href: '/admin/users?filter=pending' },
   ];
 
