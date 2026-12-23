@@ -149,6 +149,7 @@ export function AnswerEditor({
   submitLabel = 'Add an answer',
   isSubmitting,
   error,
+  leading,
   onSubmit,
 }: {
   /** Whose initials show beside the box. */
@@ -157,6 +158,8 @@ export function AnswerEditor({
   submitLabel?: string;
   isSubmitting: boolean;
   error?: string;
+  /** Something to show to the left of the send button, such as "Pin to top". */
+  leading?: React.ReactNode;
   onSubmit: (content: string) => Promise<unknown>;
 }) {
   const [text, setText] = useState('');
@@ -189,7 +192,8 @@ export function AnswerEditor({
           </p>
         )}
 
-        <div className="mt-3 flex justify-end">
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <div>{leading}</div>
           <button
             type="button"
             onClick={send}
