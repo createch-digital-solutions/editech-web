@@ -1,4 +1,3 @@
-import { Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AdminRole, AdminUserStatus } from '@/lib/admin-data';
 
@@ -71,15 +70,5 @@ export function Meter({ label, percent, bar, text, track }: { label: string; per
         <div className={cn('h-full rounded-full', bar)} style={{ width: `${percent}%` }} />
       </div>
     </div>
-  );
-}
-
-/** Says plainly that nothing on the admin pages is saved yet. */
-export function SampleDataNote() {
-  return (
-    <p className="mt-2 flex items-start gap-1.5 font-body text-[13px] text-[#a08a78]">
-      <Info className="mt-px h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-      Sample data: the admin API isn&apos;t ready yet, so changes here aren&apos;t saved.
-    </p>
   );
 }
