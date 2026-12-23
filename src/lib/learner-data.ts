@@ -138,17 +138,3 @@ export const initialsOf = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join('');
-
-// --- Shapes for screens whose API does not exist yet --------------------------------
-
-export interface Certificate {
-  id: string;
-  courseSlug: string;
-  courseTitle: string;
-  issued: string;
-  completionTime: string;
-  quizAverage: string;
-  lessonsWatched: string;
-  xpEarned: string;
-  achievements: { name: string; emoji: string }[];
-}

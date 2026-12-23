@@ -1,9 +1,11 @@
 'use client';
 
-import { Lock, Medal, Zap } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Award, Lock, Medal, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DiamondMotif } from '@/components/landing/diamond-motif';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
+import { useMyCertificates } from '@/hooks/use-certificates';
 import { badgeLook, shortDate, useGamificationSummary, useLearnerBadges, useXpHistory, xpActionLabel } from '@/hooks/use-gamification';
 import { bestStreakOf } from '@/types/user';
 import type { EarnedBadge, LockedBadge } from '@/types/gamification';
@@ -102,6 +104,57 @@ function Badges() {
   );
 }
 
+function Certificates() {
+  const { data, isLoading, isError, refetch } = useMyCertificates();
+
+  return (
+    <section className="mt-8 sm:mt-[48px]" aria-labelledby="certificates-title">
+      <h2 id="certificates-title" className="type-section-title text-[#1c0e04]">
+        Your Certificates
+      </h2>
+      {isLoading ? (
+        <div className="mt-4 h-[88px] animate-pulse rounded-2xl bg-[#f3e9dc] sm:mt-[23px]" aria-label="Loading certificates" />
+      ) : isError ? (
+        <div className="mt-4 rounded-2xl border border-[#e8d5bb] bg-[#fffdf9] px-6 py-8 text-center sm:mt-[23px]">
+          <p className="text-[15px] text-[#7a6655]">Your certificates couldn&apos;t be loaded.</p>
+          <button type="button" onClick={() => refetch()} className="mt-2 cursor-pointer text-[15px] font-semibold text-brand hover:text-brand-light">
+            Try again
+          </button>
+        </div>
+      ) : !data?.length ? (
+        <div className="mt-4 flex items-center gap-4 rounded-2xl border-2 border-dashed border-[#e8d5bb] bg-[#fffdf9] px-5 py-5 sm:mt-[23px] sm:px-6">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e8f3ec] text-[#0d5c3a]" aria-hidden="true">
+            <Award className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+          <p className="text-[14px] text-[#7a6655] sm:text-[16px]">Finish every lesson in a course to earn its certificate. It will appear here.</p>
+        </div>
+      ) : (
+        <ul className="mt-4 grid gap-3 sm:mt-[23px] md:grid-cols-2 md:gap-[22px]">
+          {data.map((c) => (
+            <li key={c.id}>
+              <Link
+                href={`/certificates/${c.id}`}
+                className="flex items-center gap-4 rounded-2xl border border-[#d9dfc8] bg-[#f2f0e2] px-4 py-4 transition-shadow hover:shadow-md sm:px-6"
+              >
+                <span className="text-[30px] leading-none" aria-hidden="true">
+                  🎓
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-body text-[15px] font-bold text-[#0d5c3a] sm:text-[17px]">{c.courseTitle}</p>
+                  <p className="text-[12px] text-[#5f6b4e] sm:text-[14px]">
+                    Issued {shortDate(c.issuedAt)} · {c.certificateUid}
+                  </p>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#0d5c3a]" strokeWidth={2.5} aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function XpHistoryList() {
   const { data, isLoading, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useXpHistory();
   const items = data?.pages.flatMap((p) => p.items) ?? [];
@@ -165,9 +218,8 @@ function XpHistoryList() {
 
 /**
  * /dashboard/achievements: level and XP, streak and badge count (GET /gamification/summary), every badge,
- * earned and still to earn (GET /gamification/badges), and the XP history (GET /gamification/xp/history).
- * Until the summary arrives, XP and streak come from the learner profile (GET /auth/me).
- * TODO: Show certificates once the certificates pages are built.
+ * earned and still to earn (GET /gamification/badges), certificates (GET /certificates) and the XP history
+ * (GET /gamification/xp/history). Until the summary arrives, XP and streak come from the learner profile (GET /auth/me).
  */
 export function AchievementsView() {
   const { user } = useCurrentUser();
@@ -181,6 +233,7 @@ export function AchievementsView() {
   const toNext = summary?.xpForNextLevel;
   const levelPercent = summary ? Math.round((summary.xpIntoLevel / (summary.xpIntoLevel + summary.xpForNextLevel)) * 100) : 0;
   const badgesEarned = summary?.badgesCount ?? badges?.earnedCount;
+  const { data: certificates } = useMyCertificates();
 
   const streakNote = summary?.inGracePeriod
     ? 'Learn today to keep it'
@@ -228,7 +281,13 @@ export function AchievementsView() {
           short="Badges"
           note={badges ? `of ${badges.totalCount} badges` : 'Streaks, quizzes, courses'}
         />
-        <StatCard emoji="🎓" value="0" valueClass="text-[#0d5c3a]" label="Certificates" note="Finish a course to earn one" />
+        <StatCard
+          emoji="🎓"
+          value={certificates ? String(certificates.length) : '—'}
+          valueClass="text-[#0d5c3a]"
+          label="Certificates"
+          note={certificates?.length ? 'See them below' : 'Finish a course to earn one'}
+        />
       </section>
 
       <section className="mt-8 sm:mt-[48px]" aria-labelledby="badges-title">
@@ -237,6 +296,8 @@ export function AchievementsView() {
         </h1>
         <Badges />
       </section>
+
+      <Certificates />
 
       <XpHistoryList />
     </main>

@@ -61,7 +61,12 @@ let history: Record<number, XpHistory> = {};
 function mockApi() {
   vi.mocked(apiClient.get).mockImplementation(async (path: string) => {
     const pageNo = Number(new URLSearchParams(path.split('?')[1]).get('page'));
-    const answer = path === '/gamification/summary' ? summary : path === '/gamification/badges' ? badges : path.startsWith('/gamification/xp/history') ? history[pageNo] : undefined;
+    const answer =
+      path === '/gamification/summary' ? summary
+      : path === '/gamification/badges' ? badges
+      : path.startsWith('/gamification/xp/history') ? history[pageNo]
+      : path === '/certificates' ? []
+      : undefined;
     if (answer instanceof Error) throw answer;
     return answer;
   });
