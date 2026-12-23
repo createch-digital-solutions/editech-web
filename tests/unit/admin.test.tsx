@@ -149,7 +149,7 @@ describe('Admin — platform overview (GET /admin/overview)', () => {
     withQuery(<AdminOverviewPage />);
     expect(await screen.findByRole('link', { name: /Course Reviews\s*2/ })).toHaveAttribute('href', '/admin/courses');
     expect(screen.getByRole('link', { name: /Instructor Verif\.\s*3/ })).toHaveAttribute('href', '/admin/users?filter=pending');
-    expect(screen.getByText('Payout Requests').nextElementSibling).toHaveTextContent('4');
+    expect(screen.getByRole('link', { name: /Payout Requests\s*4/ })).toHaveAttribute('href', '/admin/payouts');
     expect(screen.queryByText('User Reports')).not.toBeInTheDocument();
   });
 
