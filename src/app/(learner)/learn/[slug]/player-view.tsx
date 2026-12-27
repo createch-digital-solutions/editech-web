@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Bot, Check, ChevronRight, Download, FileText, ListChecks, Loader2, Lock, Maximize, Pause, Play, SkipBack, SkipForward, VideoOff, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AppLogo } from '@/components/learner/app-header';
+import { DownloadLessonButton } from '@/components/learner/download-lesson-button';
 import { clock, formatFileSize, type CourseDetail, type Lesson } from '@/lib/learner-data';
 import { lessonProgressApi, type LessonProgressResult } from '@/lib/lesson-progress-api';
 import { embedUrl } from '@/lib/video';
@@ -505,6 +506,11 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                   <p role="alert" className="mt-1.5 text-[14px] font-medium text-[#f08a6b]">
                     {progressProblem}
                   </p>
+                )}
+                {enrolled && (
+                  <div className="mt-3">
+                    <DownloadLessonButton key={lesson.id} lessonId={lesson.id} courseSlug={course.slug} />
+                  </div>
                 )}
               </div>
               <div className="flex gap-2 sm:gap-[13px]">

@@ -4,6 +4,7 @@ import { ClerkProvider } from '@clerk/nextjs';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { AuthProvider } from '@/contexts/auth-context';
+import { RegisterServiceWorker } from '@/components/pwa/register-service-worker';
 import './globals.css';
 
 const geistSans = Geist({
@@ -69,6 +70,7 @@ export default function RootLayout({
                 {children}
               </AuthProvider>
             </QueryProvider>
+            <RegisterServiceWorker />
           </ThemeProvider>
         </body>
       </html>
