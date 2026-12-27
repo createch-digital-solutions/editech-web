@@ -8,6 +8,8 @@ import { PlayerView } from '@/app/(learner)/learn/[slug]/player-view';
 import type { CourseDetail } from '@/lib/learner-data';
 
 // Aria isn't under test here.
+// The Download button has its own tests (offline-downloads.test.tsx).
+vi.mock('@/components/learner/download-lesson-button', () => ({ DownloadLessonButton: () => null }));
 vi.mock('@/app/(learner)/learn/[slug]/aria-panel', () => ({ AriaPanel: () => null }));
 
 vi.mock('@/lib/api-client', async (importOriginal) => {

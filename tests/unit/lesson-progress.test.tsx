@@ -4,6 +4,8 @@ import { PlayerView } from '@/app/(learner)/learn/[slug]/player-view';
 import { lessonProgressApi } from '@/lib/lesson-progress-api';
 import type { CourseDetail } from '@/lib/learner-data';
 
+// The Download button has its own tests (offline-downloads.test.tsx).
+vi.mock('@/components/learner/download-lesson-button', () => ({ DownloadLessonButton: () => null }));
 vi.mock('@/lib/lesson-progress-api', () => ({ lessonProgressApi: { saveWatchTime: vi.fn(), complete: vi.fn() } }));
 // Aria isn't under test here.
 vi.mock('@/app/(learner)/learn/[slug]/aria-panel', () => ({ AriaPanel: () => null }));

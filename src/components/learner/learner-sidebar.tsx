@@ -45,6 +45,7 @@ const LearningIcon = twoTone(<path d={BOOK} />, <><path d={BOOK} /><path d="M12 
 const ExploreIcon = twoTone(<circle cx="12" cy="12" r="9" />, <><circle cx="12" cy="12" r="9" /><path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1Z" /></>);
 const AchievementsIcon = twoTone(<path d={CUP} />, <><path d={CUP} /><path d="M7 6.5H4.5A2.5 2.5 0 0 0 7 11M17 6.5h2.5A2.5 2.5 0 0 1 17 11M12 14.5V18M8.5 20.5h7M9.5 18h5" /></>);
 const PlayerIcon = twoTone(<rect x="3" y="4" width="18" height="13" rx="2.5" />, <><rect x="3" y="4" width="18" height="13" rx="2.5" /><path d="m10.5 8.2 4.2 2.3-4.2 2.3Z" /><path d="M8.5 21h7M12 17v4" /></>);
+const DownloadsIcon = twoTone(<rect x="3.5" y="13" width="17" height="7.5" rx="2.5" />, <><path d="M12 3.5v10.5M7.8 10l4.2 4.2 4.2-4.2" /><path d="M3.5 15.5v2.5a2.5 2.5 0 0 0 2.5 2.5h12a2.5 2.5 0 0 0 2.5-2.5v-2.5" /></>);
 const SettingsIcon = twoTone(<path d={GEAR} />, <><path d={GEAR} /><circle cx="12" cy="12" r="3" /></>);
 
 interface NavItem {
@@ -62,6 +63,8 @@ const MAIN: NavItem[] = [
   { href: '/dashboard/achievements', label: 'Achievements & XP', icon: AchievementsIcon, match: (p) => p.startsWith('/dashboard/achievements') },
   // The player needs a course: useMainItems points this at the latest unfinished one, if there is one.
   { href: '/dashboard#continue-learning', label: 'Course Player', icon: PlayerIcon, match: (p) => p.startsWith('/learn') },
+  // Lessons saved on this device for offline viewing (SCRUM-65).
+  { href: '/downloads', label: 'Downloads', icon: DownloadsIcon, match: (p) => p.startsWith('/downloads') },
 ];
 
 /** The main menu, with Course Player opening the learner's latest unfinished course (enrolments come newest first). */

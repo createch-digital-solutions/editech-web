@@ -14,6 +14,8 @@ const isPublicRoute = createRouteMatcher([
   '/courses(.*)',
   // Certificate checks: the QR code on every certificate opens /verify/{id}.
   '/verify(.*)',
+  // Downloads: lessons saved on this device; it has to open offline, so no account check (nothing comes from the server).
+  '/downloads(.*)',
   '/pricing(.*)',
   // Local-development API forwarding (next.config.ts); the API does its own auth.
   '/backend(.*)',
