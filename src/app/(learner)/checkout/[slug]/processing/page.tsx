@@ -3,58 +3,92 @@
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, Loader } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { StatusScreen } from '@/components/learner/status-screen';
 import { useApiClient } from '@/hooks/use-api-client';
+import { ApiClientError } from '@/lib/api-client';
+import { clearPendingPayment, pendingPaymentFor, verifyPath, type PaymentVerification } from '@/lib/payments-api';
 
-const STEPS = ['Payment sent to Paystack', 'Waiting for Paystack to confirm', 'Completing enrolment'];
+const STEPS = ['Payment initiated', 'Verifying card details', 'Authorising transaction', 'Completing enrolment'];
 const POLL_MS = 3000;
 /** How long to keep checking before suggesting the learner comes back later. */
 const GIVE_UP_MS = 90_000;
 
 /**
- * /checkout/[slug]/processing — where Paystack returns the learner. Paystack confirms the payment to the
- * API (webhook), which then enrols the learner, so this checks the course's `learnerEnrolment`
- * (GET /courses/{slug}) until it appears, then shows the receipt.
+ * /checkout/[slug]/processing — where Paystack sends the learner back (with ?reference=…), or where
+ * the checkout page's "Check payment status" leads. It asks the API about the payment
+ * (POST /payments/verify/:reference), which checks with Paystack and enrols the learner once it has
+ * gone through: then the receipt (/success), or, if it was declined, /failed with Paystack's reason.
+ * While Paystack is still deciding it asks again every few seconds. Until the API has the verify
+ * endpoint it falls back to watching for the enrolment the webhook creates (GET /courses/{slug}).
  */
 export default function ProcessingPaymentPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
   const router = useRouter();
   const search = useSearchParams();
   const api = useApiClient();
+  const queryClient = useQueryClient();
   const [attempt, setAttempt] = useState(0);
-  const [enrolled, setEnrolled] = useState(false);
+  // How far along the steps are: 1 = started, 2 = Paystack answered, 3 = paid, 4 = enrolled.
+  const [stage, setStage] = useState(1);
   const [timedOut, setTimedOut] = useState(false);
-  // Paystack adds ?reference=… (and trxref) to the return link.
-  const reference = search.get('reference') ?? search.get('trxref') ?? '';
+  // Paystack adds ?reference=… (and trxref) to the return link; otherwise use the payment started here.
+  const [reference] = useState(() => search.get('reference') ?? search.get('trxref') ?? pendingPaymentFor(slug)?.reference ?? '');
 
   useEffect(() => {
-    if (!api.isLoaded || !api.isSignedIn || enrolled || timedOut) return;
+    if (!api.isLoaded || !api.isSignedIn || stage === 4 || timedOut) return;
     let cancelled = false;
-    const t = setTimeout(async () => {
-      try {
-        const course = await api.get<{ learnerEnrolment?: unknown }>(`/courses/${encodeURIComponent(slug)}`);
-        if (cancelled) return;
-        if (course?.learnerEnrolment) {
-          setEnrolled(true);
-          router.replace(`/checkout/${slug}/success?${new URLSearchParams(reference ? { reference } : {})}`);
-          return;
+
+    const finish = () => {
+      setStage(4);
+      clearPendingPayment();
+      // Everything showing this course or the learner's courses now has to show the enrolment.
+      queryClient.invalidateQueries();
+      router.replace(`/checkout/${slug}/success?${new URLSearchParams(reference ? { reference } : {})}`);
+    };
+    const fail = (reason?: string | null) => {
+      clearPendingPayment();
+      router.replace(`/checkout/${slug}/failed?${new URLSearchParams(reason ? { reason } : {})}`);
+    };
+    const enrolled = async () => !!(await api.get<{ learnerEnrolment?: unknown }>(`/courses/${encodeURIComponent(slug)}`))?.learnerEnrolment;
+
+    const t = setTimeout(
+      async () => {
+        try {
+          if (reference) {
+            try {
+              const result = await api.post<PaymentVerification>(verifyPath(reference));
+              if (cancelled) return;
+              if (result.status === 'success') {
+                setStage(3);
+                return finish();
+              }
+              if (result.status === 'failed') return fail(result.message);
+              setStage(2);
+            } catch (err) {
+              // No verify endpoint yet (or it doesn't know the reference): watch for the enrolment instead.
+              if (!(err instanceof ApiClientError && (err.status === 404 || err.status === 405))) throw err;
+              if (await enrolled()) return cancelled ? undefined : finish();
+            }
+          } else if (await enrolled()) {
+            return cancelled ? undefined : finish();
+          }
+        } catch {
+          // A failed check is retried on the next round.
         }
-      } catch {
-        // A failed check is retried on the next round.
-      }
-      if (cancelled) return;
-      if ((attempt + 1) * POLL_MS >= GIVE_UP_MS) setTimedOut(true);
-      else setAttempt((a) => a + 1);
-    }, attempt === 0 ? 0 : POLL_MS);
+        if (cancelled) return;
+        if ((attempt + 1) * POLL_MS >= GIVE_UP_MS) setTimedOut(true);
+        else setAttempt((a) => a + 1);
+      },
+      attempt === 0 ? 0 : POLL_MS
+    );
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [api, attempt, enrolled, timedOut, slug, reference, router]);
-
-  const done = enrolled ? 3 : 1;
+  }, [api, attempt, stage, timedOut, slug, reference, router, queryClient]);
 
   return (
     <StatusScreen
@@ -64,12 +98,12 @@ export default function ProcessingPaymentPage({ params }: { params: Promise<{ sl
     >
       <p className="mt-[10px] text-base leading-6 text-[#7a6655]">
         {timedOut
-          ? 'Paystack hasn’t confirmed your payment yet. If money left your account, your enrolment will appear as soon as it does.'
-          : 'Hold on — we’re waiting for Paystack to confirm your payment.'}
+          ? 'Paystack hasn’t confirmed your payment yet. If money left your account, your course will open as soon as it does.'
+          : 'Hold on — we’re talking to Paystack right now.'}
       </p>
       <ol className="mt-[29px] w-full max-w-[358px] space-y-[14px] rounded-2xl border-2 border-[#efe2d0] bg-[#fffdf9] px-[28px] py-[30px] text-left text-base" aria-live="polite">
         {STEPS.map((s, i) => {
-          const state = i < done ? 'done' : i === done && !timedOut ? 'active' : 'waiting';
+          const state = i < stage ? 'done' : i === stage && !timedOut ? 'active' : 'waiting';
           return (
             <li key={s} className={cn('flex items-center gap-[14px]', state === 'done' ? 'text-[#0d5c3a]' : state === 'active' ? 'text-brand' : 'text-[#a89282]')}>
               {state === 'done' ? (

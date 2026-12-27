@@ -35,6 +35,14 @@ export const courseBuilderApi = {
   deleteQuiz: (quizId: string) => apiClient.delete(`/quizzes/${quizId}`),
 };
 
+/** Why an upload failed before or while the file went to storage (API refusals are ApiClientErrors). */
+export class UploadError extends Error {
+  constructor(public reason: 'format' | 'network' | 'storage') {
+    super(`Upload failed (${reason})`);
+    this.name = 'UploadError';
+  }
+}
+
 /** PUTs a file to a signed storage link, reporting progress from 0 to 1. */
 function putToStorage(uploadUrl: string, file: File, contentType: string, onProgress: (fraction: number) => void) {
   return new Promise<void>((resolve, reject) => {
@@ -42,19 +50,38 @@ function putToStorage(uploadUrl: string, file: File, contentType: string, onProg
     xhr.open('PUT', uploadUrl);
     xhr.setRequestHeader('Content-Type', contentType);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`)));
-    xhr.onerror = () => reject(new Error('Upload failed'));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new UploadError('storage')));
+    xhr.onerror = () => reject(new UploadError('network'));
     xhr.send(file);
   });
+}
+
+/** Video formats the API accepts, by extension (it refuses any other type). */
+const VIDEO_TYPES: Record<string, string> = {
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  mkv: 'video/x-matroska',
+};
+/** For a file input's `accept`: only the formats the API takes. */
+export const VIDEO_ACCEPT = [...Object.keys(VIDEO_TYPES).map((e) => `.${e}`), ...new Set(Object.values(VIDEO_TYPES))].join(',');
+export const VIDEO_FORMATS_TEXT = 'MP4, MOV, WebM or MKV';
+
+/** The API's name for a video file's type, or null when it isn't a format it accepts. */
+export function videoType(file: File): string | null {
+  if (Object.values(VIDEO_TYPES).includes(file.type)) return file.type;
+  return VIDEO_TYPES[file.name.split('.').pop()?.toLowerCase() ?? ''] ?? null;
 }
 
 /**
  * Uploads a lesson's video straight to storage: asks the API for a signed upload link, PUTs the file
  * there (reporting progress from 0 to 1), then tells the API the upload is done. Resolves with the
- * stored video's key.
+ * stored video's key. A format the API doesn't take is refused before anything is sent.
  */
 export async function uploadLessonVideo(lessonId: string, file: File, onProgress: (fraction: number) => void): Promise<string> {
-  const contentType = file.type || 'video/mp4';
+  const contentType = videoType(file);
+  if (!contentType) throw new UploadError('format');
   const { uploadUrl, key } = await apiClient.post<LessonUploadUrl>(`/instructor/lessons/${lessonId}/upload-url`, { contentType });
   await putToStorage(uploadUrl, file, contentType, onProgress);
   await apiClient.post(`/instructor/lessons/${lessonId}/upload-complete`, { key });
@@ -151,4 +178,19 @@ export function builderErrorText(err: unknown): string {
     return err.message;
   }
   return err instanceof Error && err.message ? err.message : 'Something went wrong. Please try again.';
+}
+
+/** Plain words for why a lesson video didn't upload. */
+export function videoUploadErrorText(err: unknown): string {
+  if (err instanceof UploadError) {
+    if (err.reason === 'format') return `This video format isn't supported. Use ${VIDEO_FORMATS_TEXT}.`;
+    if (err.reason === 'network') return 'The upload was cut off. Check your connection and try again.';
+    return 'Storage refused the file. Please try again.';
+  }
+  if (err instanceof ApiClientError) {
+    // The file reached storage, but the server couldn't queue it for processing.
+    if (err.code === 'TRANSCODE_QUEUE_UNAVAILABLE') return "The video uploaded, but our server couldn't start processing it. Try again in a few minutes.";
+    if (err.status === 400 && !err.code?.startsWith('UPLOAD_')) return `This video couldn't be accepted. Use ${VIDEO_FORMATS_TEXT}.`;
+  }
+  return builderErrorText(err);
 }

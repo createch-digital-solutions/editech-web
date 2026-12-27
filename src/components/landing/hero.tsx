@@ -14,6 +14,13 @@ const stats = [
 const heroImageAlt =
   'A learner smiling while using a tablet, with an XP Earned Today card showing +320 XP and a 14-day streak card';
 
+/**
+ * The hero photo is placed three times (phone crop, tablet, desktop) and only one shows. The same `sizes`
+ * on all three makes the browser pick the same resized file for each, so it is downloaded once, as WebP
+ * at the size the screen needs instead of the 450 KB PNG.
+ */
+const HERO_SIZES = '(min-width: 1280px) 876px, (min-width: 1024px) 50vw, 440px';
+
 /** Phones and tablets: a faint grid that fades out away from the top right. */
 const gridPattern = {
   backgroundImage:
@@ -82,7 +89,7 @@ export function Hero() {
                     width={876}
                     height={678}
                     priority
-                    unoptimized
+                    sizes={HERO_SIZES}
                     className="absolute left-[-95%] top-[-24.3%] h-auto w-[292%] max-w-none"
                   />
                 </div>
@@ -141,7 +148,7 @@ export function Hero() {
                 width={876}
                 height={678}
                 priority
-                unoptimized
+                sizes={HERO_SIZES}
                 className="relative h-auto w-full"
               />
             </div>
@@ -176,7 +183,7 @@ export function Hero() {
               width={876}
               height={678}
               priority
-              unoptimized
+              sizes={HERO_SIZES}
               className="ml-auto h-auto w-full max-w-[876px]"
             />
           </div>

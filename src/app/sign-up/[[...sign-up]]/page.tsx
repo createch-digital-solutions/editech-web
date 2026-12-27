@@ -118,14 +118,16 @@ function SignUpContent() {
 
   const loading = isSubmitting || (fetchStatus === 'fetching' && !checkTimedOut);
 
-  // Auto-redirect if already signed in
+  // Someone who arrives already signed in goes straight on. Not while this page is finishing a sign-up
+  // itself: that sends a new learner to onboarding with one page load, and a second redirect here would
+  // flash the dashboard first.
   useEffect(() => {
-    if (isUserLoaded && isSignedIn) {
+    if (isUserLoaded && isSignedIn && !isSubmitting) {
       const userRole = user?.publicMetadata?.role as string | undefined;
       const destination = getAuthDestination(redirectUrl, userRole);
       router.replace(destination);
     }
-  }, [isUserLoaded, isSignedIn, user, redirectUrl, router]);
+  }, [isUserLoaded, isSignedIn, isSubmitting, user, redirectUrl, router]);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();

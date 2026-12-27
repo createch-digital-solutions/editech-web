@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,7 +19,11 @@ import {
   builderErrorText,
   courseBuilderApi,
   uploadLessonVideo,
+  VIDEO_ACCEPT,
+  VIDEO_FORMATS_TEXT,
   videoFileDuration,
+  videoType,
+  videoUploadErrorText,
 } from '@/lib/course-builder-api';
 import type { LessonType } from '@/types/instructor';
 import { OutlineReview } from './ai-outline';
@@ -39,8 +43,9 @@ import {
 type SectionsUpdate = (
   update: (sections: DraftSection[]) => DraftSection[]
 ) => void;
-/** Upload progress per lesson: 0–1 while uploading, 'error' when it failed. */
-type Uploads = Record<string, number | 'error'>;
+/** Upload progress per lesson: 0–1 while uploading, or why it failed. */
+type UploadState = number | { error: string };
+type Uploads = Record<string, UploadState>;
 
 /**
  * Step 2: sections and their lessons (POST /instructor/courses/:id/sections, POST
@@ -90,10 +95,19 @@ export function CurriculumStep({
         delete next[lessonId];
         return next;
       });
-    } catch {
-      setUploads((u) => ({ ...u, [lessonId]: 'error' }));
+    } catch (err) {
+      setUploads((u) => ({ ...u, [lessonId]: { error: videoUploadErrorText(err) } }));
     }
   }
+
+  // Closing or reloading the page stops an upload, so ask first while one is running.
+  const uploading = Object.values(uploads).some((u) => typeof u === 'number');
+  useEffect(() => {
+    if (!uploading) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [uploading]);
 
   const count = lessonCount(sections);
 
@@ -328,7 +342,7 @@ function LessonRow({
 }: {
   number: number;
   lesson: DraftLesson;
-  progress?: number | 'error';
+  progress?: UploadState;
   onUpload: (file: File) => void;
   onLessonChange: (change: (lesson: DraftLesson) => Partial<DraftLesson>) => void;
 }) {
@@ -337,6 +351,7 @@ function LessonRow({
   const [open, setOpen] = useState<'files' | 'quiz' | null>(lesson.type === 'QUIZ' && !lesson.quiz ? 'quiz' : null);
   const Icon = typeIcon[lesson.type] ?? FileText;
   const uploading = typeof progress === 'number';
+  const failed = typeof progress === 'object' ? progress.error : null;
   const files = lesson.materials?.length ?? 0;
   const toggle = (panel: 'files' | 'quiz') => setOpen((o) => (o === panel ? null : panel));
   const tab = (active: boolean) =>
@@ -392,10 +407,10 @@ function LessonRow({
               <span
                 className={cn(
                   'font-body text-[13px]',
-                  progress === 'error' ? 'text-red-600' : 'text-[#a86f00]'
+                  failed ? 'text-red-600' : 'text-[#a86f00]'
                 )}
               >
-                {progress === 'error' ? 'Upload failed' : 'No video yet'}
+                {failed ? 'Upload failed' : 'No video yet'}
               </span>
               <button
                 type="button"
@@ -407,12 +422,13 @@ function LessonRow({
                   strokeWidth={2.2}
                   aria-hidden="true"
                 />
-                {progress === 'error' ? 'Try again' : 'Upload video'}
+                {failed ? 'Try again' : 'Upload video'}
               </button>
               <input
                 ref={fileRef}
                 type="file"
-                accept="video/*"
+                accept={VIDEO_ACCEPT}
+                aria-label={`Video file for ${lesson.title}`}
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -428,6 +444,11 @@ function LessonRow({
             </span>
           )}
         </div>
+      )}
+      {failed && lesson.video === 'none' && (
+        <p role="alert" className="basis-full pl-[52px] font-body text-[13px] text-red-600">
+          {failed}
+        </p>
       )}
 
       <div className="-ml-2.5 flex basis-full gap-1 pl-[52px]">
@@ -476,7 +497,15 @@ function LessonForm({
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  async function chooseFile(next: File | undefined) {
+  async function chooseFile(input: HTMLInputElement) {
+    const next = input.files?.[0];
+    if (next && !videoType(next)) {
+      input.value = '';
+      setFile(null);
+      setFileSeconds(0);
+      return setProblem(`"${next.name}" isn't a video format we accept. Use ${VIDEO_FORMATS_TEXT}.`);
+    }
+    setProblem(null);
     setFile(next ?? null);
     setFileSeconds(next ? await videoFileDuration(next) : 0);
   }
@@ -620,14 +649,14 @@ function LessonForm({
               <input
                 id={id('file')}
                 type="file"
-                accept="video/*"
-                onChange={(e) => chooseFile(e.target.files?.[0])}
+                accept={VIDEO_ACCEPT}
+                onChange={(e) => chooseFile(e.target)}
                 className="block w-full cursor-pointer font-body text-[14px] text-[#3d2b1f] file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-[#fbebe2] file:px-4 file:py-2 file:font-semibold file:text-brand"
               />
               <p className={hintClass}>
                 {file
                   ? `${file.name}${fileSeconds ? ` · ${formatLength(fileSeconds)}` : ''}`
-                  : 'MP4 works everywhere. It uploads once the lesson is added; you can also add the video later.'}
+                  : `${VIDEO_FORMATS_TEXT}. It uploads once the lesson is added; you can also add the video later.`}
               </p>
             </div>
           ) : (

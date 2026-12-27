@@ -22,8 +22,10 @@ vi.mock('@/hooks/auth/use-current-user', () => ({
   }),
 }));
 
+// XP and badges are covered in achievements.test.tsx; here the gamification queries stay off.
 vi.mock('@clerk/nextjs', () => ({
   useUser: () => ({ user: { fullName: 'Ngozi Okafor', createdAt: new Date('2026-10-01') } }),
+  useAuth: () => ({ isLoaded: true, isSignedIn: false }),
 }));
 
 vi.mock('@/components/learner/app-header', () => ({ LearnerAvatar: () => null }));

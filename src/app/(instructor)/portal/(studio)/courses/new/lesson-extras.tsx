@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, FileText, Loader2, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FormError } from '@/components/auth/form-controls';
@@ -144,6 +144,36 @@ interface EditorState {
   questions: QuizQuestionInput[];
 }
 
+/** The API needs at least this many characters of notes to write questions for a lesson with no text. */
+const MIN_NOTES = 20;
+
+/**
+ * A text box that grows with its text, so a long question, answer or explanation from the AI can be read in
+ * full before saving. `singleLine` keeps it to one paragraph (Enter doesn't add a line).
+ */
+function GrowingText({ singleLine, className, onChange, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { singleLine?: boolean; value: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [props.value]);
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      {...props}
+      onChange={(e) => {
+        if (singleLine) e.target.value = e.target.value.replace(/\s*\n\s*/g, ' ');
+        onChange?.(e);
+      }}
+      onKeyDown={(e) => singleLine && e.key === 'Enter' && e.preventDefault()}
+      className={cn(className, 'resize-none overflow-hidden')}
+    />
+  );
+}
+
 const blankQuestion = (): QuizQuestionInput => ({ questionText: '', options: ['', '', '', ''], correctOptionIndex: 0, explanation: '' });
 
 /**
@@ -158,10 +188,24 @@ export function LessonQuiz({ lesson, onSaved }: { lesson: DraftLesson; onSaved: 
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [busy, setBusy] = useState<'generating' | 'loading' | 'saving' | 'removing' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The notes box is highlighted after Generate was pressed on a video lesson without enough notes.
+  const [notesWanted, setNotesWanted] = useState(false);
+  const notesRef = useRef<HTMLTextAreaElement>(null);
 
   async function generate() {
     const extra = notes.trim();
-    if (extra && extra.length < 20) return setProblem('Write a little more about the lesson (at least a sentence or two).');
+    // The AI can't watch a video: without notes the API refuses (LESSON_CONTENT_REQUIRED), so ask for them first.
+    if (lesson.type === 'VIDEO' && extra.length < MIN_NOTES) {
+      setNotesWanted(true);
+      notesRef.current?.focus();
+      return setProblem(
+        extra
+          ? 'Write a little more about what this video teaches (at least a sentence or two).'
+          : "Write a sentence or two about what this video teaches first. The AI can't watch the video, so it writes the questions from your notes."
+      );
+    }
+    if (extra && extra.length < MIN_NOTES) return setProblem('Write a little more about the lesson (at least a sentence or two).');
+    setNotesWanted(false);
     setProblem(null);
     setBusy('generating');
     try {
@@ -284,13 +328,12 @@ export function LessonQuiz({ lesson, onSaved }: { lesson: DraftLesson; onSaved: 
                   <label htmlFor={`${lesson.id}-q${i}`} className="sr-only">
                     Question {i + 1}
                   </label>
-                  <textarea
+                  <GrowingText
                     id={`${lesson.id}-q${i}`}
-                    rows={2}
                     value={q.questionText}
                     onChange={(e) => editQuestion(i, { questionText: e.target.value })}
                     placeholder="Write the question"
-                    className={cn(inputClass, 'mt-0 h-auto flex-1 resize-y py-2.5 font-semibold')}
+                    className={cn(inputClass, 'mt-0 h-auto min-h-[44px] flex-1 py-2.5 font-semibold')}
                   />
                   <button
                     type="button"
@@ -314,14 +357,15 @@ export function LessonQuiz({ lesson, onSaved }: { lesson: DraftLesson; onSaved: 
                         aria-label={`Answer ${k + 1} is correct`}
                         className="h-4 w-4 shrink-0 cursor-pointer accent-[#0d5c3a]"
                       />
-                      <input
+                      <GrowingText
+                        singleLine
                         value={option}
                         onChange={(e) => editQuestion(i, { options: q.options.map((o, m) => (m === k ? e.target.value : o)) })}
                         placeholder={`Answer ${k + 1}`}
                         aria-label={`Answer ${k + 1} to question ${i + 1}`}
                         className={cn(
                           inputClass,
-                          'mt-0 h-10 flex-1 text-[14px]',
+                          'mt-0 h-auto min-h-10 flex-1 py-2 text-[14px] leading-5',
                           q.correctOptionIndex === k && 'border-[#7cc4a3] bg-[#f1f8f4]'
                         )}
                       />
@@ -358,12 +402,12 @@ export function LessonQuiz({ lesson, onSaved }: { lesson: DraftLesson; onSaved: 
                   <label htmlFor={`${lesson.id}-q${i}-why`} className="font-body text-[13px] font-semibold text-[#7a6655]">
                     Explanation <span className="font-normal text-[#a08a78]">(shown after answering)</span>
                   </label>
-                  <input
+                  <GrowingText
                     id={`${lesson.id}-q${i}-why`}
                     value={q.explanation ?? ''}
                     onChange={(e) => editQuestion(i, { explanation: e.target.value })}
                     placeholder="Why the correct answer is right"
-                    className={cn(inputClass, 'mt-1.5 h-10 text-[14px]')}
+                    className={cn(inputClass, 'mt-1.5 h-auto min-h-10 py-2 text-[14px] leading-5')}
                   />
                 </div>
               </li>
@@ -427,13 +471,21 @@ export function LessonQuiz({ lesson, onSaved }: { lesson: DraftLesson; onSaved: 
             <span className="font-normal text-[#a08a78]">{lesson.type === 'VIDEO' ? '(needed for a video lesson)' : '(optional)'}</span>
           </label>
           <textarea
+            ref={notesRef}
             id={`${lesson.id}-quiz-notes`}
             rows={3}
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => {
+              setNotes(e.target.value);
+              if (notesWanted && e.target.value.trim().length >= MIN_NOTES) {
+                setNotesWanted(false);
+                setProblem(null);
+              }
+            }}
             disabled={busy === 'generating'}
+            aria-invalid={notesWanted || undefined}
             placeholder="The main points, terms and examples covered. The more detail, the better the questions."
-            className={cn(inputClass, 'h-auto resize-y py-2.5 text-[14px]')}
+            className={cn(inputClass, 'h-auto resize-y py-2.5 text-[14px]', notesWanted && 'border-red-400 ring-2 ring-red-100')}
           />
 
           <div className="mt-3 flex flex-wrap items-center gap-3">

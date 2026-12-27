@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { EnrolButton } from '@/components/learner/enrol-button';
+import { PaidEnrol } from './paid-enrol';
 
 const button =
   'flex h-11 shrink-0 items-center justify-center rounded-lg bg-brand-gradient px-5 font-body text-[15px] font-bold text-white shadow-md shadow-brand/30 transition-opacity hover:opacity-90';
@@ -21,6 +22,7 @@ export function EnrollBar({
   href,
   cta,
   enrolSlug,
+  paidSlug,
   inert = false,
 }: {
   watch: string;
@@ -31,6 +33,8 @@ export function EnrollBar({
   cta: string;
   /** A free course's slug: the button enrols at once instead of following `href`. */
   enrolSlug?: string;
+  /** A paid course the learner isn't in: with Pro the button enrols at once, otherwise it opens checkout. */
+  paidSlug?: string;
   /** The instructor's preview: the button looks the same but does nothing. */
   inert?: boolean;
 }) {
@@ -74,6 +78,10 @@ export function EnrollBar({
               <EnrolButton slug={enrolSlug} tabIndex={shown ? undefined : -1} className={button}>
                 {cta}
               </EnrolButton>
+            </div>
+          ) : paidSlug ? (
+            <div className="shrink-0">
+              <PaidEnrol slug={paidSlug} href={href} label={cta} tabIndex={shown ? undefined : -1} className={button} />
             </div>
           ) : (
             <Link href={href} tabIndex={shown ? undefined : -1} className={button}>

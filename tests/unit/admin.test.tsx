@@ -5,6 +5,8 @@ import AdminOverviewPage from '@/app/(admin)/admin/page';
 import CourseReviewPage from '@/app/(admin)/admin/courses/page';
 import UserManagementPage from '@/app/(admin)/admin/users/page';
 import { ApiClientError, apiClient } from '@/lib/api-client';
+import type { AdminCourseRecord, AdminCoursesResponse } from '@/types/admin-courses';
+import type { AdminOverview } from '@/types/admin-overview';
 import type { AdminUserRecord, AdminUsersResponse } from '@/types/admin-users';
 
 let filter: string | null = null;
@@ -42,10 +44,62 @@ const everyone = [
   person('ngozi', 'Ngozi Adeyemi', 'LEARNER', 'ACTIVE'),
 ];
 
-/** GET /admin/users and GET /health, answered from `everyone` the way the API filters. */
+const course = (id: string, title: string, instructor: string, extra: Partial<AdminCourseRecord> = {}): AdminCourseRecord => ({
+  id,
+  title,
+  slug: id,
+  description: `All about ${title}.`,
+  thumbnailUrl: null,
+  category: 'Web Development',
+  level: 'BEGINNER',
+  price: 25_000,
+  isFree: false,
+  status: 'PENDING',
+  isFeatured: false,
+  totalLessons: 24,
+  totalDuration: 510,
+  enrolmentCount: 0,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+  publishedAt: null,
+  instructor: { id: `i-${id}`, userId: `u-${id}`, name: instructor, email: `${id}@example.com`, avatarUrl: null, status: 'APPROVED' },
+  checklist: [
+    { label: 'Video quality (720p+)', ok: true },
+    { label: 'Quiz questions', ok: false },
+  ],
+  ...extra,
+});
+
+let pending: AdminCourseRecord[] = [];
+
+/** GET /admin/overview, shaped like the API's getOverview. */
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+let overview: AdminOverview | Error;
+const OVERVIEW: AdminOverview = {
+  summary: { totalUsers: 1_284, usersTrend: 12, activeCourses: 8, coursesTrend: -20, monthlyRevenue: 250_000, revenueTrend: 40, pendingCourseReviews: 2, pendingInstructors: 3, pendingPayouts: 4 },
+  monthlySignups: months.map((label, i) => ({ month: `2026-${String(i + 1).padStart(2, '0')}`, label, count: i * 10 })),
+  topCategories: [
+    { label: 'Web Development', courseCount: 4, enrolmentCount: 60, percent: 60 },
+    { label: 'UI/UX Design', courseCount: 2, enrolmentCount: 40, percent: 40 },
+  ],
+};
+
+/** GET /admin/overview, /admin/users, /admin/courses and /health, answered the way the API filters. */
 function mockApi() {
   vi.mocked(apiClient.get).mockImplementation(async (path: string, options?: { params?: Record<string, unknown> }) => {
     if (path === '/health') return { status: 'ok', services: { database: 'up' } };
+    if (path === '/admin/overview') {
+      if (overview instanceof Error) throw overview;
+      return overview;
+    }
+    if (path === '/admin/courses') {
+      const response: AdminCoursesResponse = {
+        counts: { pending: pending.length, published: 3, rejected: 0, draft: 1, total: pending.length + 4 },
+        items: pending,
+        pagination: { page: 1, limit: 100, total: pending.length, totalPages: 1 },
+      };
+      return response;
+    }
     const p = options?.params ?? {};
     const items = everyone.filter(
       (u) =>
@@ -68,40 +122,106 @@ const withQuery = (ui: React.ReactNode) =>
 beforeEach(() => {
   vi.mocked(apiClient.get).mockReset();
   vi.mocked(apiClient.patch).mockReset();
+  pending = [
+    course('ts', 'Advanced TypeScript Patterns', 'Amara Osei'),
+    course('flutter', 'Flutter Mobile Dev', 'Bola James', { isFree: true, price: 0 }),
+  ];
+  overview = OVERVIEW;
   mockApi();
 });
 
-describe('Admin — platform overview', () => {
-  it('shows the live API status, real user counts, and links pending actions to the pages that handle them', async () => {
+describe('Admin — platform overview (GET /admin/overview)', () => {
+  it('shows the live API status and the real figures with their trends', async () => {
     withQuery(<AdminOverviewPage />);
     expect(screen.getByRole('heading', { level: 1, name: 'Platform Overview' })).toBeInTheDocument();
     expect(await screen.findByText('All systems operational')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Course Reviews\s*5/ })).toHaveAttribute('href', '/admin/courses');
-    expect(await screen.findByRole('link', { name: /Instructor Verif\.\s*2/ })).toHaveAttribute('href', '/admin/users?filter=pending');
-    // The Total Users card: its value sits just above its label.
-    expect(screen.getByText('Total Users').previousElementSibling).toHaveTextContent('5');
+    // Each card's value sits just above its label.
+    await waitFor(() => expect(screen.getByText('Total Users').previousElementSibling).toHaveTextContent('1,284'));
+    expect(screen.getByText('Active Courses').previousElementSibling).toHaveTextContent('8');
+    expect(screen.getByText('Monthly Revenue').previousElementSibling).toHaveTextContent('₦250,000');
+    expect(screen.getByText('Pending Reviews').previousElementSibling).toHaveTextContent('2');
+    expect(screen.getByText(/12%/)).toBeInTheDocument();
+    expect(screen.getByText(/20%/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sample data/)).not.toBeInTheDocument();
+  });
+
+  it('lists what is waiting for an admin, linking to the pages that handle it', async () => {
+    withQuery(<AdminOverviewPage />);
+    expect(await screen.findByRole('link', { name: /Course Reviews\s*2/ })).toHaveAttribute('href', '/admin/courses');
+    expect(screen.getByRole('link', { name: /Instructor Verif\.\s*3/ })).toHaveAttribute('href', '/admin/users?filter=pending');
+    expect(screen.getByRole('link', { name: /Payout Requests\s*4/ })).toHaveAttribute('href', '/admin/payouts');
+    expect(screen.queryByText('User Reports')).not.toBeInTheDocument();
+  });
+
+  it('charts the sign-ups per month and the top categories from the API', async () => {
+    withQuery(<AdminOverviewPage />);
+    expect(await screen.findByRole('listitem', { name: 'Dec: 110 sign-ups' })).toBeInTheDocument();
+    expect(screen.getByRole('listitem', { name: 'Jan: 0 sign-ups' })).toBeInTheDocument();
+    expect(screen.getByRole('meter', { name: 'Web Development' })).toHaveAttribute('aria-valuenow', '60');
+    expect(screen.getByRole('meter', { name: 'UI/UX Design' })).toHaveAttribute('aria-valuenow', '40');
+  });
+
+  it('says when there are no published courses to rank', async () => {
+    overview = { ...OVERVIEW, topCategories: [] };
+    withQuery(<AdminOverviewPage />);
+    expect(await screen.findByText('No published courses yet.')).toBeInTheDocument();
+  });
+
+  it('offers to try again when the figures fail to load', async () => {
+    overview = new ApiClientError(500, 'Server error', { success: false, error: { code: 'INTERNAL', message: 'x' } });
+    withQuery(<AdminOverviewPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent("The figures couldn't be loaded.");
+    overview = OVERVIEW;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByText('Total Users').previousElementSibling).toHaveTextContent('1,284'));
   });
 });
 
-describe('Admin — course review queue', () => {
-  it('shows the first course, and approving it takes it out of the queue', () => {
-    render(<CourseReviewPage />);
-    expect(screen.getByRole('heading', { level: 2, name: 'Advanced TypeScript Patterns' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'All (5)' })).toBeInTheDocument();
+describe('Admin — course review queue (GET /admin/courses)', () => {
+  it('lists the courses waiting for review with the API checklist, and approving one publishes it and moves to the next', async () => {
+    withQuery(<CourseReviewPage />);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Advanced TypeScript Patterns' })).toBeInTheDocument();
+    expect(apiClient.get).toHaveBeenCalledWith('/admin/courses', { params: { status: 'PENDING', limit: 100 } });
+    expect(screen.getByText('2 courses waiting for review')).toBeInTheDocument();
+    expect(screen.getByText(/Amara Osei · 24 lessons · 8h 30m · ₦25,000 · Submitted 2h ago/)).toBeInTheDocument();
+    expect(screen.getByText('(needs attention)').closest('li')).toHaveTextContent('Quiz questions');
 
+    vi.mocked(apiClient.patch).mockImplementation(async (path: string) => {
+      pending = pending.filter((c) => !path.includes(`/${c.id}/`));
+      return {};
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(screen.getByRole('status')).toHaveTextContent('“Advanced TypeScript Patterns” approved');
-    expect(screen.getByRole('button', { name: 'All (4)' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Flutter Mobile Dev' })).toBeInTheDocument();
+    await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith('/admin/courses/ts/approve'));
+    expect(await screen.findByRole('status')).toHaveTextContent('“Advanced TypeScript Patterns” is approved and now live in the catalogue.');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Flutter Mobile Dev' })).toBeInTheDocument();
+    expect(screen.getByText('1 course waiting for review')).toBeInTheDocument();
   });
 
-  it('filters to revised submissions and sends one back', () => {
-    render(<CourseReviewPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Revised (2)' }));
-    fireEvent.click(screen.getByRole('button', { name: /Data Viz with D3/ }));
+  it('sends a course back to the instructor with a reason, after confirming', async () => {
+    withQuery(<CourseReviewPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /Flutter Mobile Dev/ }));
+    expect(screen.getByText(/Bola James · 24 lessons · 8h 30m · Free/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
-    expect(screen.getByRole('status')).toHaveTextContent('“Data Viz with D3” sent back to the instructor');
-    expect(screen.getByRole('button', { name: 'Revised (1)' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Lesson 3 has no video.' } });
+    vi.mocked(apiClient.patch).mockResolvedValue({});
+    fireEvent.click(screen.getByRole('button', { name: 'Send back to instructor' }));
+    await waitFor(() => expect(apiClient.patch).toHaveBeenCalledWith('/admin/courses/flutter/reject', { reason: 'Lesson 3 has no video.' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('“Flutter Mobile Dev” was sent back to the instructor.');
+  });
+
+  it("says plainly when a decision doesn't go through", async () => {
+    withQuery(<CourseReviewPage />);
+    await screen.findByRole('heading', { level: 2, name: 'Advanced TypeScript Patterns' });
+    vi.mocked(apiClient.patch).mockRejectedValue(new ApiClientError(404, '', { success: false, error: { code: 'COURSE_NOT_FOUND', message: 'x' } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That course no longer exists.');
+  });
+
+  it('shows "All caught up" when nothing is waiting', async () => {
+    pending = [];
+    withQuery(<CourseReviewPage />);
+    expect(await screen.findByText('All caught up')).toBeInTheDocument();
+    expect(screen.getByText('Nothing waiting')).toBeInTheDocument();
   });
 });
 

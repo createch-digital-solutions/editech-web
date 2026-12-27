@@ -141,6 +141,9 @@ function toDetail(c: ApiRecord): CourseDetail | null {
           return url && /^https?:\/\//.test(url) ? { id: str(m.id) ?? url, title: str(m.title) ?? fileName, fileName, url, size: num(m.fileSize) } : null;
         })
         .filter((m): m is LessonMaterial => !!m);
+      const q = l.quiz && typeof l.quiz === 'object' ? (l.quiz as ApiRecord) : null;
+      const quizId = q ? str(q.id) : undefined;
+      const quizQuestions = q ? (num(q.questionsCount) ?? 0) : 0;
       return {
         id: str(l.id) ?? `${si}-${li}`,
         title: str(l.title) ?? `Lesson ${li + 1}`,
@@ -157,6 +160,8 @@ function toDetail(c: ApiRecord): CourseDetail | null {
         videoStatus: str(l.videoStatus),
         content: str(l.content),
         materials: materials.length ? materials : undefined,
+        // A quiz without questions can't be taken.
+        quiz: q && quizId && quizQuestions > 0 ? { id: quizId, title: str(q.title) ?? 'Lesson quiz', passMark: num(q.passMark) ?? 70, questions: quizQuestions } : undefined,
       };
     });
     const minutes = Math.round(lessons.reduce((t, l) => t + l.seconds, 0) / 60);

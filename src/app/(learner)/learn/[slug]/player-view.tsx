@@ -3,9 +3,10 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Bot, Check, ChevronRight, Download, FileText, Loader2, Lock, Maximize, Pause, Play, SkipBack, SkipForward, VideoOff, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bot, Check, ChevronRight, Download, FileText, ListChecks, Loader2, Lock, Maximize, Pause, Play, SkipBack, SkipForward, VideoOff, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AppLogo } from '@/components/learner/app-header';
+import { DownloadLessonButton } from '@/components/learner/download-lesson-button';
 import { clock, formatFileSize, type CourseDetail, type Lesson } from '@/lib/learner-data';
 import { lessonProgressApi, type LessonProgressResult } from '@/lib/lesson-progress-api';
 import { embedUrl } from '@/lib/video';
@@ -21,6 +22,10 @@ const PREPARING = ['UPLOADING', 'QUEUED', 'PROCESSING'];
 
 /** While a video plays, its position is saved this often. */
 const SAVE_EVERY_MS = 15_000;
+
+/** A video that fails to load (a dropped connection, a busy file host) is reloaded this many times, waiting a little longer each time, before the player gives up and offers Try again. */
+const MAX_RETRIES = 3;
+const RETRY_DELAY_MS = 1_500;
 
 /**
  * The course player: the lesson video (with play, seek, speed, volume and full screen), or the text of a
@@ -47,8 +52,13 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
   const [muted, setMuted] = useState(false);
   // 0–1; kept from lesson to lesson.
   const [volume, setVolume] = useState(1);
-  // Lessons whose video link failed to load (a dead or blocked link).
+  // Lessons whose video still failed to load after trying again (a dead or blocked link, or no connection).
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  // Lessons whose video loads but has no picture the browser can show (a format it can't play, e.g. old MPEG-4 Part 2).
+  const [noPicture, setNoPicture] = useState<Set<string>>(() => new Set());
+  // How often each lesson's video has been reloaded after an error, and where it was when it failed.
+  const retries = useRef(new Map<string, number>());
+  const retryFrom = useRef(new Map<string, number>());
   const [ariaOpen, setAriaOpen] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -82,7 +92,7 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
 
   const embed = lesson?.videoUrl ? embedUrl(lesson.videoUrl) : null;
   // Our own controls drive a <video>; an embedded player brings its own.
-  const canPlay = !!lesson?.videoUrl && !embed && !failed.has(lesson.id);
+  const canPlay = !!lesson?.videoUrl && !embed && !failed.has(lesson.id) && !noPicture.has(lesson.id);
 
   /** Saves where the learner is in the video that's open now. */
   function saveCurrentVideo() {
@@ -150,7 +160,7 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
   }
 
   // A reading lesson (or any open lesson with text but no video) shows its text in place of a video.
-  const reading = !embed && !canPlay && !lesson.locked && !failed.has(lesson.id) && lesson.content ? lesson.content : null;
+  const reading = !embed && !canPlay && !lesson.locked && !failed.has(lesson.id) && !noPicture.has(lesson.id) && lesson.content ? lesson.content : null;
   const preparing = !lesson.locked && !lesson.videoUrl && PREPARING.includes(lesson.videoStatus ?? '');
   const total = length || lesson.seconds;
 
@@ -171,6 +181,32 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
     setPosition(0);
     setLength(0);
     setPlaying(false);
+  }
+
+  /** A video failed to load: reload it a few times (keeping the learner's place) before saying so. */
+  function handleVideoError(v: HTMLVideoElement, lessonId: string) {
+    setPlaying(false);
+    const tries = retries.current.get(lessonId) ?? 0;
+    if (tries >= MAX_RETRIES) {
+      setFailed((f) => new Set(f).add(lessonId));
+      return;
+    }
+    retries.current.set(lessonId, tries + 1);
+    if (v.currentTime > 0) retryFrom.current.set(lessonId, v.currentTime);
+    // The element is replaced when the learner opens another lesson; then there's nothing to reload.
+    setTimeout(() => {
+      if (videoRef.current === v) v.load();
+    }, RETRY_DELAY_MS * (tries + 1));
+  }
+
+  /** Try again, after the player gave up on a video: start over with a fresh set of retries. */
+  function tryAgain(lessonId: string) {
+    retries.current.delete(lessonId);
+    setFailed((f) => {
+      const next = new Set(f);
+      next.delete(lessonId);
+      return next;
+    });
   }
 
   function seek(seconds: number) {
@@ -311,16 +347,24 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                     saveCurrentVideo();
                   }}
                   onEnded={saveCurrentVideo}
-                  onError={() => {
-                    setFailed((f) => new Set(f).add(lesson.id));
-                    setPlaying(false);
+                  onError={(e) => handleVideoError(e.currentTarget, lesson.id)}
+                  onLoadedData={(e) => {
+                    // Sound but no picture: the browser can't play this video's format, so say so instead of a black screen.
+                    if (e.currentTarget.videoWidth === 0) {
+                      e.currentTarget.pause();
+                      setPlaying(false);
+                      setNoPicture((s) => new Set(s).add(lesson.id));
+                    }
                   }}
                   onTimeUpdate={(e) => setPosition(e.currentTarget.currentTime)}
                   onLoadedMetadata={(e) => {
                     const duration = e.currentTarget.duration || lesson.seconds;
                     setLength(duration);
-                    // Pick up where they stopped, unless they'd nearly finished it (then start again).
-                    const resumeAt = enrolled ? (watchTimes.current.get(lesson.id) ?? 0) : 0;
+                    // After a reload, carry on from where it failed; otherwise pick up where they stopped last
+                    // time, unless they'd nearly finished it (then start again).
+                    const failedAt = retryFrom.current.get(lesson.id);
+                    retryFrom.current.delete(lesson.id);
+                    const resumeAt = failedAt ?? (enrolled ? (watchTimes.current.get(lesson.id) ?? 0) : 0);
                     if (resumeAt > 5 && resumeAt < duration * 0.9) {
                       e.currentTarget.currentTime = resumeAt;
                       setPosition(resumeAt);
@@ -355,7 +399,22 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                         </Link>
                       </>
                     ) : failed.has(lesson.id) ? (
-                      <p className="type-section-title max-w-md">This video couldn&apos;t be loaded. Please try again later.</p>
+                      <>
+                        <p className="type-section-title max-w-md">This video couldn&apos;t be loaded</p>
+                        <p className="type-body max-w-md text-white/70">Check your internet connection, then try again.</p>
+                        <button
+                          type="button"
+                          onClick={() => tryAgain(lesson.id)}
+                          className="flex h-11 cursor-pointer items-center rounded-xl border border-white/30 bg-white/10 px-5 text-[15px] font-semibold text-white transition-colors hover:bg-white/20"
+                        >
+                          Try again
+                        </button>
+                      </>
+                    ) : noPicture.has(lesson.id) ? (
+                      <>
+                        <p className="type-section-title max-w-md">This video can&apos;t play in your browser</p>
+                        <p className="type-body max-w-md text-white/70">It was saved in a format browsers don&apos;t support, so it needs to be uploaded again.</p>
+                      </>
                     ) : preparing ? (
                       <>
                         <p className="type-section-title max-w-md">This video is still being prepared</p>
@@ -448,6 +507,11 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                     {progressProblem}
                   </p>
                 )}
+                {enrolled && (
+                  <div className="mt-3">
+                    <DownloadLessonButton key={lesson.id} lessonId={lesson.id} courseSlug={course.slug} />
+                  </div>
+                )}
               </div>
               <div className="flex gap-2 sm:gap-[13px]">
                 <button
@@ -479,6 +543,26 @@ export function PlayerView({ course, startLessonId }: { course: CourseDetail; st
                 </button>
               </div>
             </div>
+
+            {lesson.quiz && (
+              <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-t border-[#2a1a0e] bg-[#140b05] px-4 py-4 sm:px-[37px] sm:py-5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2a1a0e] text-[#e8a33d]" aria-hidden="true">
+                  <ListChecks className="h-5 w-5" strokeWidth={2} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-[15px] font-semibold text-white">{lesson.quiz.title}</h2>
+                  <p className="text-[13px] text-[#8a7462]">
+                    {lesson.quiz.questions} {lesson.quiz.questions === 1 ? 'question' : 'questions'} · pass mark {lesson.quiz.passMark}%
+                  </p>
+                </div>
+                <Link
+                  href={`/learn/${course.slug}/quiz?lesson=${lesson.id}`}
+                  className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#fdf3e7] px-5 text-[14px] font-bold text-[#1c0e04] transition-opacity hover:opacity-90 sm:w-auto"
+                >
+                  Take the quiz <ArrowRight className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+                </Link>
+              </div>
+            )}
 
             {lesson.materials && (
               <div className="shrink-0 border-t border-[#2a1a0e] bg-[#140b05] px-4 py-4 sm:px-[37px] sm:py-5">
