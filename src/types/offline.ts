@@ -77,4 +77,43 @@ export interface SavedLesson {
   /** Bytes actually stored. */
   bytes: number;
   downloadedAt: string;
+  /** Set when the learner marked it complete on this device (sent to the API with the rest of the progress). */
+  completedAt?: string;
+}
+
+/**
+ * Progress on a lesson that the API hasn't had yet (watched or finished while offline). One entry per lesson:
+ * a later position replaces an earlier one, and a completion is never undone.
+ */
+export interface QueuedProgress {
+  lessonId: string;
+  /** Furthest position watched, in whole seconds. */
+  watchTime?: number;
+  completed?: boolean;
+  updatedAt: string;
+}
+
+/** POST /learner/progress/sync: 1 to 50 events, applied in order. Each needs watchTime and/or completed: true. */
+export interface ProgressSyncRequest {
+  events: { lessonId: string; watchTime?: number; completed?: true }[];
+}
+
+export interface ProgressSyncResponse {
+  syncedCount: number;
+  failedCount: number;
+  totalXpAwarded: number;
+  newlyAwardedBadges: { id: string; name: string; description: string; iconUrl: string | null; triggerType: string; xpBonus: number; earnedAt: string }[];
+  certificates: { id: string; certificateUid: string; courseTitle: string; issuedAt: string }[];
+  results: (
+    | { lessonId: string; synced: true; isCompleted: boolean; courseProgressPercentage: number; enrolmentStatus: string; xpAwarded: number }
+    | { lessonId: string; synced: false; errorCode: string; message: string }
+  )[];
+}
+
+/** What a sync brought in, for the "Progress synced" message. */
+export interface SyncOutcome {
+  synced: number;
+  xp: number;
+  badges: string[];
+  certificates: { id: string; courseTitle: string }[];
 }
