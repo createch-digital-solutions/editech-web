@@ -19,6 +19,7 @@
  */
 
 // --- Auth --------------------------------------------------------------------
+import type { QaInboxFilter, QaInboxSort, QaListQuery } from '@/types/qa';
 
 export const authKeys = {
   _root: () => ['auth'] as const,
@@ -41,7 +42,8 @@ export const courseKeys = {
   all: (filters?: CourseFilters) => ['courses', 'list', filters ?? {}] as const,
   detail: (id: string) => ['courses', 'detail', id] as const,
   bySlug: (slug: string) => ['courses', 'slug', slug] as const,
-  instructor: (instructorId: string) => ['courses', 'instructor', instructorId] as const,
+  instructor: (instructorId: string) =>
+    ['courses', 'instructor', instructorId] as const,
 };
 
 // --- Enrolments --------------------------------------------------------------
@@ -72,11 +74,25 @@ export const userKeys = {
 
 export const instructorKeys = {
   _root: () => ['instructor'] as const,
-  revenue: (period: string, courseId = 'all') => ['instructor', 'revenue', period, courseId] as const,
+  revenue: (period: string, courseId = 'all') =>
+    ['instructor', 'revenue', period, courseId] as const,
   analytics: (period: string) => ['instructor', 'analytics', period] as const,
   payouts: () => ['instructor', 'payouts'] as const,
   bankAccount: () => ['instructor', 'payouts', 'bank-account'] as const,
   banks: () => ['instructor', 'payouts', 'banks'] as const,
+};
+
+// --- Course Q&A --------------------------------------------------------------
+
+export const qaKeys = {
+  _root: () => ['qa'] as const,
+  list: (courseId: string, query: Omit<QaListQuery, 'page' | 'limit'> = {}) =>
+    ['qa', 'course', courseId, 'list', query] as const,
+  detail: (questionId: string) => ['qa', 'question', questionId] as const,
+  similar: (courseId: string, title: string) =>
+    ['qa', 'course', courseId, 'similar', title] as const,
+  inbox: (courseId: string, filter: QaInboxFilter, sort: QaInboxSort) =>
+    ['qa', 'instructor', 'inbox', courseId, filter, sort] as const,
 };
 
 // --- Quizzes -----------------------------------------------------------------
@@ -121,6 +137,7 @@ export const queryKeys = {
   enrolments: enrolmentKeys,
   users: userKeys,
   instructor: instructorKeys,
+  qa: qaKeys,
   quiz: quizKeys,
   subscription: subscriptionKeys,
   gamification: gamificationKeys,
