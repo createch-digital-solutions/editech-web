@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Download, FileText, Play, Trash2, VideoOff, WifiOff } from 'lucide-react';
+import { ArrowLeft, Check, Download, FileText, Play, Trash2, VideoOff, WifiOff } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { useRemoveDownload, useSavedLessons } from '@/hooks/use-offline-downloads';
 import { formatBytes } from '@/lib/offline/downloads';
-import { lessonCacheName, offlineSupported } from '@/lib/offline/store';
+import { recordProgress } from '@/lib/offline/progress-sync';
+import { lessonCacheName, offlineStore, offlineSupported } from '@/lib/offline/store';
 import type { OfflineMaterial, SavedLesson } from '@/types/offline';
 
 /** Online or not, kept up to date. */
@@ -42,9 +44,22 @@ async function openMaterial(lessonId: string, m: OfflineMaterial) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-/** Plays a downloaded lesson's video from this device (hls.js for a stream, the browser for an MP4). */
+/** How often the position is saved while a downloaded video plays, as in the course player. */
+const SAVE_EVERY_S = 15;
+
+/**
+ * Plays a downloaded lesson's video from this device (hls.js for a stream, the browser for an MP4), saving the
+ * position every 15 seconds and when paused or finished (kept on the device, sent to the API when online).
+ */
 function OfflineVideo({ lesson }: { lesson: SavedLesson }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const lastSaved = useRef(0);
+  const save = (v: HTMLVideoElement) => {
+    const t = Math.floor(v.currentTime);
+    if (t <= 0 || t === lastSaved.current) return;
+    lastSaved.current = t;
+    void recordProgress(lesson.lessonId, { watchTime: t }).catch(() => {});
+  };
   const [failed, setFailed] = useState(false);
   const src = lesson.video.playbackUrl;
   const stream = lesson.video.type === 'HLS' && !!src;
@@ -88,7 +103,67 @@ function OfflineVideo({ lesson }: { lesson: SavedLesson }) {
     );
   }
   return (
-    <video ref={ref} src={stream ? undefined : src} controls playsInline onError={() => setFailed(true)} className="aspect-video w-full rounded-2xl bg-black" aria-label={`Video: ${lesson.title}`} />
+    <video
+      ref={ref}
+      src={stream ? undefined : src}
+      controls
+      playsInline
+      onError={() => setFailed(true)}
+      onTimeUpdate={(e) => e.currentTarget.currentTime - lastSaved.current >= SAVE_EVERY_S && save(e.currentTarget)}
+      onPause={(e) => save(e.currentTarget)}
+      onEnded={(e) => save(e.currentTarget)}
+      className="aspect-video w-full rounded-2xl bg-black"
+      aria-label={`Video: ${lesson.title}`}
+    />
+  );
+}
+
+/** Marks a downloaded lesson complete: saved on the device straight away, sent to the API when online. */
+function MarkComplete({ lesson, online }: { lesson: SavedLesson; online: boolean }) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const done = !!lesson.completedAt;
+
+  async function complete() {
+    setBusy(true);
+    setProblem('');
+    try {
+      await offlineStore.put({ ...lesson, completedAt: new Date().toISOString() });
+      await recordProgress(lesson.lessonId, { completed: true });
+      await queryClient.invalidateQueries({ queryKey: ['offline'] });
+    } catch {
+      setProblem("That couldn't be saved on this device. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-3">
+      {done ? (
+        <p className="flex items-center gap-2 text-[15px] font-semibold text-[#0d5c3a]">
+          <Check className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" />
+          Completed
+        </p>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void complete()}
+          disabled={busy}
+          className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-gradient px-5 text-[15px] font-bold text-white shadow-lg shadow-brand/30 transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-70"
+        >
+          {busy ? 'Saving…' : 'Mark Complete'}
+          <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
+        </button>
+      )}
+      {done && !online && <p className="text-[14px] text-[#7a6655]">Saved on this device. It will count towards your course when you&apos;re back online.</p>}
+      {problem && (
+        <p role="alert" className="basis-full text-[14px] text-[#b42318]">
+          {problem}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -109,6 +184,7 @@ function LessonViewer({ lesson, online, onBack }: { lesson: SavedLesson; online:
       <div className="mt-5">
         <OfflineVideo lesson={lesson} />
       </div>
+      <MarkComplete lesson={lesson} online={online} />
       {notes && (
         <div className="mt-6 rounded-2xl border border-[#e8d5bb] bg-[#fffdf9] px-5 py-5 sm:px-7">
           <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-[#a08a78]">Lesson notes</h2>
@@ -161,6 +237,15 @@ export function DownloadsView() {
     if (navigator.onLine) void import('hls.js');
   }, []);
 
+  // Opened offline, the page has no sign-in (Clerk can't load without internet), so progress can't be sent when the
+  // connection returns. Offer a reload instead of doing it unasked (it would stop a video that's playing).
+  const [needsReload, setNeedsReload] = useState(false);
+  useEffect(() => {
+    const onOnline = () => setNeedsReload(!window.Clerk?.loaded);
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
+
   const open = lessons?.find((l) => l.lessonId === openId) ?? null;
   const total = (lessons ?? []).reduce((sum, l) => sum + l.bytes, 0);
   const byCourse = new Map<string, SavedLesson[]>();
@@ -168,6 +253,14 @@ export function DownloadsView() {
 
   return (
     <main className="learner-compact mx-auto w-full max-w-[960px] flex-1 px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+      {online && needsReload && (
+        <div role="status" className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-[#0d5c3a]/25 bg-[#e6f0ea] px-4 py-3 text-[14px] text-[#0d5c3a]">
+          <span className="flex-1">You&apos;re back online. Save the progress you made offline to your account.</span>
+          <button type="button" onClick={() => window.location.reload()} className="cursor-pointer rounded-lg bg-[#0d5c3a] px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-[#0a4a2f]">
+            Save my progress
+          </button>
+        </div>
+      )}
       {!online && (
         <p role="status" className="mb-5 flex items-center gap-2 rounded-xl border border-[#d4920a]/30 bg-[#fdf5e1] px-4 py-3 text-[14px] text-[#7a5200]">
           <WifiOff className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -215,7 +308,7 @@ export function DownloadsView() {
                         <span className="min-w-0">
                           <span className="block truncate text-[15px] font-semibold text-[#1c0e04]">{l.title}</span>
                           <span className="block truncate text-[13px] text-[#8a7462]">
-                            {[l.sectionTitle, minutes(l.videoDuration), l.video.quality && l.video.quality !== 'Original' ? l.video.quality : null, l.bytes ? formatBytes(l.bytes) : null].filter(Boolean).join(' · ')}
+                            {[l.sectionTitle, minutes(l.videoDuration), l.video.quality && l.video.quality !== 'Original' ? l.video.quality : null, l.bytes ? formatBytes(l.bytes) : null, l.completedAt ? 'Completed' : null].filter(Boolean).join(' · ')}
                           </span>
                         </span>
                       </button>
